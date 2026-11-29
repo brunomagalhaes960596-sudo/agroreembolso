@@ -229,19 +229,11 @@ Extraia com precisão e responda APENAS um objeto JSON válido com estas 6 chave
 
       for (const modelName of modelsToTry) {
         try {
-          const isStandardKey = apiKey.startsWith('AIza');
-          const apiUrl = isStandardKey
-            ? `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`
-            : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
-
-          const headers = { 'Content-Type': 'application/json' };
-          if (!isStandardKey) {
-            headers['X-goog-api-key'] = apiKey;
-          }
+          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
           const response = await fetch(apiUrl, {
             method: 'POST',
-            headers,
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
 
