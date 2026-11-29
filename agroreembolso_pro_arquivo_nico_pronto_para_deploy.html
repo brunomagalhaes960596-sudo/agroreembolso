@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgroReembolso Pro - Consultor Agrônomo</title>
+  <meta name="theme-color" content="#064e3b" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel para rodar JSX direto no navegador sem build -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    @media print {
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      body * {
+        visibility: hidden;
+      }
+      #printable-report-area, #printable-report-area * {
+        visibility: visible;
+      }
+      #printable-report-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // Componente auxiliar para ícones Lucide no HTML puro
+    const Icon = ({ name, className = "w-5 h-5", style = {} }) => {
+      const spanRef = useRef(null);
+      useEffect(() => {
+        if (spanRef.current && window.lucide) {
+          spanRef.current.innerHTML = `<i data-lucide="${name}" class="${className}"></i>`;
+          window.lucide.createIcons({ root: spanRef.current });
+          const svg = spanRef.current.querySelector('svg');
+          if (svg && style) {
+            Object.assign(svg.style, style);
+          }
+        }
+      }, [name, className, JSON.stringify(style)]);
+      return <span ref={spanRef} className="inline-flex items-center justify-center shrink-0" />;
+    };
+
+    const CATEGORIES = [
+      { id: 'combustivel', name: 'Combustível', icon: 'fuel', color: '#ef4444', bg: 'bg-red-100 text-red-700 border-red-200' },
+      { id: 'hotel', name: 'Hotel / Hospedagem', icon: 'hotel', color: '#3b82f6', bg: 'bg-blue-100 text-blue-700 border-blue-200' },
+      { id: 'pedagio', name: 'Pedágio', icon: 'car', color: '#f59e0b', bg: 'bg-amber-100 text-amber-700 border-amber-200' },
+      { id: 'alimentacao', name: 'Alimentação', icon: 'utensils', color: '#10b981', bg: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+      { id: 'acao_produtor', name: 'Ação com Produtor', icon: 'users', color: '#8b5cf6', bg: 'bg-purple-100 text-purple-700 border-purple-200' },
+      { id: 'ferramenta', name: 'Ferramenta de Trabalho', icon: 'wrench', color: '#f97316', bg: 'bg-orange-100 text-orange-700 border-orange-200' },
+      { id: 'lavagem', name: 'Lavagem de Veículo', icon: 'sparkles', color: '#06b6d4', bg: 'bg-cyan-100 text-cyan-700 border-cyan-200' },
+      { id: 'manutencao', name: 'Manutenção de Veículo', icon: 'car-front', color: '#64748b', bg: 'bg-slate-100 text-slate-700 border-slate-200' },
+    ];
+
+    const CITIES_MT = [
+      'Nova Ubiratã - MT',
+      'Tapurah - MT',
+      'Sinop - MT',
+      'Marcelândia - MT',
+      'Vera - MT',
+      'Feliz Natal - MT',
+      'Santa Carmem - MT',
+      'Juara - MT',
+      'Ipiranga do Norte - MT',
+      'Itaúba - MT',
+      'Outros'
+    ];
+
+    const MONTHS = [
+      { value: '01', label: 'Janeiro' },
+      { value: '02', label: 'Fevereiro' },
+      { value: '03', label: 'Março' },
+      { value: '04', label: 'Abril' },
+      { value: '05', label: 'Maio' },
+      { value: '06', label: 'Junho' },
+      { value: '07', label: 'Julho' },
+      { value: '08', label: 'Agosto' },
+      { value: '09', label: 'Setembro' },
+      { value: '10', label: 'Outubro' },
+      { value: '11', label: 'Novembro' },
+      { value: '12', label: 'Dezembro' },
+    ];
+
+    const INITIAL_EXPENSES = [
+      {
+        id: 'demo-1',
+        description: 'Posto Ipiranga Rodovia BR-163 (Diesel S10)',
+        amount: 420.50,
+        date: '2026-11-24',
+        category: 'combustivel',
+        city: 'Sinop - MT',
+        paymentMethod: 'empresa',
+        notes: 'Abastecimento rota Sinop -> Itaúba',
+        receiptImage: null
+      },
+      {
+        id: 'demo-2',
+        description: 'Hotel Fazenda & Executivo Planalto',
+        amount: 310.00,
+        date: '2026-11-23',
+        category: 'hotel',
+        city: 'Nova Ubiratã - MT',
+        paymentMethod: 'pessoal',
+        notes: 'Diária visita técnica Fazenda Santa Fé',
+        receiptImage: null
+      },
+      {
+        id: 'demo-3',
+        description: 'Churrascaria Boi na Brasa - Almoço c/ Produtor',
+        amount: 245.80,
+        date: '2026-11-22',
+        category: 'acao_produtor',
+        city: 'Tapurah - MT',
+        paymentMethod: 'pessoal',
+        notes: 'Almoço de fechamento de área demonstrativa de soja',
+        receiptImage: null
+      }
+    ];
+
+    const formatCurrency = (value) =>
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
+
+    const formatDateBR = (isoDate) => {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+    };
+
+    const compressReceiptImage = (file, maxWidth = 1024, quality = 0.75) => {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+          const img = new Image();
+          img.src = event.target.result;
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+        };
+        reader.onerror = reject;
+      });
+    };
+
+    async function analyzeReceiptWithGemini(base64DataUrl, customApiKey = "") {
+      const apiKey = customApiKey.trim();
+      if (!apiKey) {
+        throw new Error('Configure sua chave API do Gemini na engrenagem ⚙️ antes de escanear.');
+      }
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent`;
+      const base64Clean = base64DataUrl.split(',')[1];
+      const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
+
+      const prompt = `Você é um assistente contábil especialista em despesas de viagem de Consultores Agrônomos no Norte de Mato Grosso, Brasil.
+Analise esta foto de nota fiscal, cupom fiscal, recibo de pedágio, posto de combustível, hotel ou restaurante.
+Extraia com precisão:
+1. "description": Nome do estabelecimento e breve resumo do item principal.
+2. "amount": Valor total numérico da nota em Reais (apenas número, ex: 145.50).
+3. "date": Data da emissão no formato YYYY-MM-DD. Se ilegível, use ${new Date().toISOString().split('T')[0]}.
+4. "category": Um destes IDs exatos: "combustivel", "hotel", "pedagio", "alimentacao", "acao_produtor", "ferramenta", "lavagem", "manutencao".
+5. "city": Se corresponder a uma destas cidades de MT, retorne o nome exato: "Nova Ubiratã - MT", "Tapurah - MT", "Sinop - MT", "Marcelândia - MT", "Vera - MT", "Feliz Natal - MT", "Santa Carmem - MT", "Juara - MT", "Ipiranga do Norte - MT", "Itaúba - MT". Caso contrário, retorne "Cidade - UF" ou "Outros".
+6. "notes": Observação útil (CNPJ, litros, placa, etc.).`;
+
+      const payload = {
+        contents: [{
+          role: "user",
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType, data: base64Clean } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              description: { type: "STRING" },
+              amount: { type: "NUMBER" },
+              date: { type: "STRING" },
+              category: { type: "STRING" },
+              city: { type: "STRING" },
+              notes: { type: "STRING" }
+            },
+            required: ["description", "amount", "date", "category", "city"]
+          }
+        }
+      };
+
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-goog-api-key': apiKey
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error(`Erro HTTP ${response.status}`);
+      const result = await response.json();
+      const textResponse = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!textResponse) throw new Error('Resposta vazia da IA');
+
+      const parsed = JSON.parse(textResponse);
+      const validCategory = CATEGORIES.some(c => c.id === parsed.category) ? parsed.category : 'alimentacao';
+
+      return {
+        description: parsed.description || 'Nota Fiscal Escaneada',
+        amount: Number(parsed.amount) || 0,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : new Date().toISOString().split('T')[0],
+        category: validCategory,
+        city: parsed.city || 'Sinop - MT',
+        notes: parsed.notes || ''
+      };
+    }
+
+    function App() {
+      const [expenses, setExpenses] = useState(() => {
+        try {
+          const saved = localStorage.getItem('agro_reembolso_expenses_v2');
+          return saved ? JSON.parse(saved) : INITIAL_EXPENSES;
+        } catch { return INITIAL_EXPENSES; }
+      });
+
+      const [customCities, setCustomCities] = useState(() => {
+        try {
+          const saved = localStorage.getItem('agro_reembolso_custom_cities_v1');
+          return saved ? JSON.parse(saved) : [];
+        } catch { return []; }
+      });
+
+      const [closureStatus, setClosureStatus] = useState(() => {
+        try {
+          const saved = localStorage.getItem('agro_reembolso_closures_v1');
+          return saved ? JSON.parse(saved) : {};
+        } catch { return {}; }
+      });
+
+      const [consultantInfo, setConsultantInfo] = useState(() => {
+        try {
+          const saved = localStorage.getItem('agro_reembolso_profile_v1');
+          return saved ? JSON.parse(saved) : {
+            name: 'Bruno Magalhães',
+            region: 'Regional Norte MT / BR-163',
+            vehicle: 'Hilux SRV 4x4',
+            company: 'Consultoria Agronômica'
+          };
+        } catch {
+          return { name: 'Bruno Magalhães', region: 'Regional Norte MT / BR-163', vehicle: 'Hilux SRV 4x4', company: 'Consultoria Agronômica' };
+        }
+      });
+
+      const [geminiApiKey, setGeminiApiKey] = useState(() => {
+        try { return localStorage.getItem('agro_reembolso_gemini_key_v1') || ''; } catch { return ''; }
+      });
+
+      const [selectedYear, setSelectedYear] = useState('2026');
+      const [selectedMonth, setSelectedMonth] = useState('11');
+      const [paymentFilter, setPaymentFilter] = useState('ALL');
+      const [categoryFilter, setCategoryFilter] = useState('ALL');
+      const [cityFilter, setCityFilter] = useState('ALL');
+
+      const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+      const [isClosingModalOpen, setIsClosingModalOpen] = useState(false);
+      const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+      const [previewReceipt, setPreviewReceipt] = useState(null);
+      const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+      const [toast, setToast] = useState(null);
+
+      const [formData, setFormData] = useState({
+        description: '',
+        amount: '',
+        date: new Date().toISOString().split('T')[0],
+        category: 'combustivel',
+        city: 'Sinop - MT',
+        customCityInput: '',
+        paymentMethod: 'pessoal',
+        notes: '',
+        receiptImage: null
+      });
+      const [isScanning, setIsScanning] = useState(false);
+      const [scanSuccess, setScanSuccess] = useState(false);
+
+      const cameraInputRef = useRef(null);
+      const galleryInputRef = useRef(null);
+
+      useEffect(() => {
+        try { localStorage.setItem('agro_reembolso_expenses_v2', JSON.stringify(expenses)); } catch {}
+      }, [expenses]);
+
+      useEffect(() => {
+        try { localStorage.setItem('agro_reembolso_custom_cities_v1', JSON.stringify(customCities)); } catch {}
+      }, [customCities]);
+
+      useEffect(() => {
+        try { localStorage.setItem('agro_reembolso_closures_v1', JSON.stringify(closureStatus)); } catch {}
+      }, [closureStatus]);
+
+      useEffect(() => {
+        try { localStorage.setItem('agro_reembolso_profile_v1', JSON.stringify(consultantInfo)); } catch {}
+      }, [consultantInfo]);
+
+      useEffect(() => {
+        try { localStorage.setItem('agro_reembolso_gemini_key_v1', geminiApiKey); } catch {}
+      }, [geminiApiKey]);
+
+      const showToast = (message, type = 'success') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 4000);
+      };
+
+      const allCitiesList = useMemo(() => {
+        const base = CITIES_MT.filter(c => c !== 'Outros');
+        return [...Array.from(new Set([...base, ...customCities])), 'Outros'];
+      }, [customCities]);
+
+      const availableYears = useMemo(() => {
+        const yearsSet = new Set(['2025', '2026', String(new Date().getFullYear())]);
+        expenses.forEach(exp => { if (exp.date) yearsSet.add(exp.date.substring(0, 4)); });
+        return Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+      }, [expenses]);
+
+      const periodExpenses = useMemo(() => {
+        return expenses.filter(exp => {
+          const expYear = exp.date.substring(0, 4);
+          const expMonth = exp.date.substring(5, 7);
+          if (selectedYear !== 'ALL' && expYear !== selectedYear) return false;
+          if (selectedMonth !== 'ALL' && expMonth !== selectedMonth) return false;
+          return true;
+        });
+      }, [expenses, selectedYear, selectedMonth]);
+
+      const filteredExpenses = useMemo(() => {
+        return periodExpenses
+          .filter(exp => {
+            if (paymentFilter !== 'ALL' && exp.paymentMethod !== paymentFilter) return false;
+            if (categoryFilter !== 'ALL' && exp.category !== categoryFilter) return false;
+            if (cityFilter !== 'ALL' && (exp.city || 'Outros') !== cityFilter) return false;
+            return true;
+          })
+          .sort((a, b) => b.date.localeCompare(a.date));
+      }, [periodExpenses, paymentFilter, categoryFilter, cityFilter]);
+
+      const totals = useMemo(() => {
+        let pessoal = 0;
+        let empresa = 0;
+        periodExpenses.forEach(exp => {
+          const val = Number(exp.amount) || 0;
+          if (exp.paymentMethod === 'pessoal') pessoal += val;
+          else empresa += val;
+        });
+        return {
+          pessoal,
+          empresa,
+          geral: pessoal + empresa,
+          count: periodExpenses.length,
+          pessoalCount: periodExpenses.filter(e => e.paymentMethod === 'pessoal').length
+        };
+      }, [periodExpenses]);
+
+      const monthlyChartData = useMemo(() => {
+        const targetYear = selectedYear === 'ALL' ? '2026' : selectedYear;
+        return MONTHS.map(m => {
+          const monthExps = expenses.filter(e => e.date.startsWith(`${targetYear}-${m.value}`));
+          const pessoal = monthExps.filter(e => e.paymentMethod === 'pessoal').reduce((a, b) => a + Number(b.amount), 0);
+          const empresa = monthExps.filter(e => e.paymentMethod === 'empresa').reduce((a, b) => a + Number(b.amount), 0);
+          return { name: m.label.substring(0, 3), fullName: m.label, pessoal, empresa, total: pessoal + empresa };
+        });
+      }, [expenses, selectedYear]);
+
+      const maxMonthlyTotal = useMemo(() => {
+        return Math.max(...monthlyChartData.map(m => m.total), 1);
+      }, [monthlyChartData]);
+
+      const categoryChartData = useMemo(() => {
+        const map = {};
+        CATEGORIES.forEach(c => { map[c.id] = { ...c, value: 0, count: 0 }; });
+        periodExpenses.forEach(exp => {
+          if (map[exp.category]) {
+            map[exp.category].value += Number(exp.amount) || 0;
+            map[exp.category].count += 1;
+          }
+        });
+        return Object.values(map).filter(item => item.value > 0).sort((a, b) => b.value - a.value);
+      }, [periodExpenses]);
+
+      const cityChartData = useMemo(() => {
+        const map = {};
+        periodExpenses.forEach(exp => {
+          const cityName = exp.city || 'Outros';
+          if (!map[cityName]) map[cityName] = { city: cityName, total: 0, pessoal: 0, empresa: 0, count: 0 };
+          const val = Number(exp.amount) || 0;
+          map[cityName].total += val;
+          map[cityName].count += 1;
+          if (exp.paymentMethod === 'pessoal') map[cityName].pessoal += val;
+          else map[cityName].empresa += val;
+        });
+        return Object.values(map).sort((a, b) => b.total - a.total);
+      }, [periodExpenses]);
+
+      const yearOverYearData = useMemo(() => {
+        return availableYears.slice().sort((a, b) => a.localeCompare(b)).map(yr => {
+          const yrExps = expenses.filter(e => e.date.startsWith(yr));
+          const pessoal = yrExps.filter(e => e.paymentMethod === 'pessoal').reduce((a, b) => a + Number(b.amount), 0);
+          const empresa = yrExps.filter(e => e.paymentMethod === 'empresa').reduce((a, b) => a + Number(b.amount), 0);
+          return { year: yr, pessoal, empresa, total: pessoal + empresa };
+        });
+      }, [expenses, availableYears]);
+
+      const selectedPeriodTitle = useMemo(() => {
+        const mName = selectedMonth === 'ALL' ? 'Todos os Meses' : MONTHS.find(m => m.value === selectedMonth)?.label;
+        return `${mName} / ${selectedYear === 'ALL' ? 'Todos os Anos' : selectedYear}`;
+      }, [selectedMonth, selectedYear]);
+
+      const handleOpenNewModal = (autoTriggerCamera = false) => {
+        setFormData({
+          description: '',
+          amount: '',
+          date: new Date().toISOString().split('T')[0],
+          category: 'combustivel',
+          city: cityFilter !== 'ALL' ? cityFilter : 'Sinop - MT',
+          customCityInput: '',
+          paymentMethod: 'pessoal',
+          notes: '',
+          receiptImage: null
+        });
+        setScanSuccess(false);
+        setIsAddModalOpen(true);
+        if (autoTriggerCamera) {
+          setTimeout(() => { if (cameraInputRef.current) cameraInputRef.current.click(); }, 250);
+        }
+      };
+
+      const handleFileSelected = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setIsScanning(true);
+        setScanSuccess(false);
+
+        try {
+          const compressedBase64 = await compressReceiptImage(file);
+          setFormData(prev => ({ ...prev, receiptImage: compressedBase64 }));
+          const extracted = await analyzeReceiptWithGemini(compressedBase64, geminiApiKey);
+          const matchedCity = allCitiesList.find(c => c.toLowerCase() === (extracted.city || '').toLowerCase());
+
+          setFormData(prev => ({
+            ...prev,
+            description: extracted.description,
+            amount: extracted.amount.toString(),
+            date: extracted.date,
+            category: extracted.category,
+            city: matchedCity ? matchedCity : 'Outros',
+            customCityInput: !matchedCity && extracted.city && extracted.city !== 'Outros' ? extracted.city : '',
+            notes: extracted.notes || prev.notes,
+            receiptImage: compressedBase64
+          }));
+          setScanSuccess(true);
+          showToast('Nota lida com sucesso pela IA!');
+        } catch (err) {
+          showToast(err.message || 'Foto anexada! Preencha os dados manualmente ou configure sua chave API.', 'warning');
+        } finally {
+          setIsScanning(false);
+          e.target.value = '';
+        }
+      };
+
+      const handleSaveExpense = (e) => {
+        e.preventDefault();
+        const numericAmount = parseFloat(String(formData.amount).replace(',', '.'));
+        if (!formData.description.trim() || isNaN(numericAmount) || numericAmount <= 0) {
+          showToast('Informe uma descrição e um valor válido.', 'error');
+          return;
+        }
+
+        let finalCity = formData.city;
+        if (formData.city === 'Outros' && formData.customCityInput.trim()) {
+          finalCity = formData.customCityInput.trim();
+          if (!allCitiesList.some(c => c.toLowerCase() === finalCity.toLowerCase())) {
+            setCustomCities(prev => [...prev, finalCity]);
+          }
+        }
+
+        const newExpense = {
+          id: `exp-${Date.now()}`,
+          description: formData.description.trim(),
+          amount: numericAmount,
+          date: formData.date,
+          category: formData.category,
+          city: finalCity,
+          paymentMethod: formData.paymentMethod,
+          notes: formData.notes.trim(),
+          receiptImage: formData.receiptImage
+        };
+
+        setExpenses(prev => [newExpense, ...prev]);
+        setSelectedYear(newExpense.date.substring(0, 4));
+        setSelectedMonth(newExpense.date.substring(5, 7));
+        setIsAddModalOpen(false);
+        showToast(`Despesa em ${finalCity} registrada!`);
+      };
+
+      const handleDeleteExpense = (id) => {
+        setExpenses(prev => prev.filter(item => item.id !== id));
+        setDeleteConfirmId(null);
+        showToast('Lançamento removido.');
+      };
+
+      const handleExportCSV = () => {
+        const monthLabel = selectedMonth === 'ALL' ? 'Ano-Completo' : MONTHS.find(m => m.value === selectedMonth)?.label || selectedMonth;
+        const periodLabel = `${monthLabel}_${selectedYear}`;
+        const headers = ['Data', 'Cidade', 'Estabelecimento', 'Categoria', 'Pagamento', 'Status', 'Valor (R$)', 'Observações'];
+        const rows = periodExpenses.slice().sort((a, b) => a.date.localeCompare(b.date)).map(exp => {
+          const catName = CATEGORIES.find(c => c.id === exp.category)?.name || exp.category;
+          const payLabel = exp.paymentMethod === 'pessoal' ? 'Cartão Pessoal (Reembolsar)' : 'Cartão Empresa';
+          const reimbStatus = exp.paymentMethod === 'pessoal' ? 'A REEMBOLSAR' : 'PAGO PELA EMPRESA';
+          return [
+            formatDateBR(exp.date),
+            `"${(exp.city || 'Outros').replace(/"/g, '""')}"`,
+            `"${exp.description.replace(/"/g, '""')}"`,
+            `"${catName}"`,
+            `"${payLabel}"`,
+            `"${reimbStatus}"`,
+            Number(exp.amount).toFixed(2).replace('.', ','),
+            `"${(exp.notes || '').replace(/"/g, '""')}"`
+          ].join(';');
+        });
+        rows.push('');
+        rows.push(`"TOTAL A REEMBOLSAR (CARTÃO PESSOAL)";;;;;;${totals.pessoal.toFixed(2).replace('.', ',')};`);
+        rows.push(`"TOTAL CARTÃO EMPRESA";;;;;;${totals.empresa.toFixed(2).replace('.', ',')};`);
+        rows.push(`"TOTAL GERAL";;;;;;${totals.geral.toFixed(2).replace('.', ',')};`);
+
+        const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `Fechamento_Agro_${periodLabel}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('Planilha CSV baixada!');
+      };
+
+      const handleExportDossierHTML = () => {
+        const monthLabel = selectedMonth === 'ALL' ? 'Ano-Completo' : MONTHS.find(m => m.value === selectedMonth)?.label || selectedMonth;
+        const periodLabel = `${monthLabel}_${selectedYear}`;
+        const sortedExpenses = periodExpenses.slice().sort((a, b) => a.date.localeCompare(b.date));
+        const expensesWithPhotos = sortedExpenses.filter(e => e.receiptImage);
+        const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+        const categoryBarsHtml = categoryChartData.map(c => {
+          const pct = totals.geral > 0 ? (c.value / totals.geral) * 100 : 0;
+          return `<div style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;font-size:12px;"><span><strong>${escapeHtml(c.name)}</strong> (${c.count}x)</span><span><strong>${formatCurrency(c.value)}</strong> (${pct.toFixed(1)}%)</span></div><div style="width:100%;height:7px;background:#e2e8f0;border-radius:99px;overflow:hidden;"><div style="width:${Math.max(pct, 2)}%;height:100%;background:${c.color};"></div></div></div>`;
+        }).join('');
+
+        const tableRowsHtml = sortedExpenses.map((exp, idx) => {
+          const cat = CATEGORIES.find(c => c.id === exp.category)?.name || exp.category;
+          const isPessoal = exp.paymentMethod === 'pessoal';
+          const photoLink = exp.receiptImage ? `<a href="#nota-${exp.id}" style="background:#059669;color:#fff;padding:4px 8px;border-radius:6px;text-decoration:none;font-size:11px;font-weight:bold;">🔗 Ver Foto (#${idx + 1})</a>` : '<span style="color:#94a3b8;font-size:11px;">Sem foto</span>';
+          return `<tr style="${isPessoal ? 'background:#f0fdf4;' : ''}"><td style="padding:8px;border-bottom:1px solid #e2e8f0;">${formatDateBR(exp.date)}</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>${escapeHtml(exp.city || 'Outros')}</strong></td><td style="padding:8px;border-bottom:1px solid #e2e8f0;"><strong>${escapeHtml(exp.description)}</strong><div style="font-size:11px;color:#64748b;">${escapeHtml(exp.notes)}</div></td><td style="padding:8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(cat)}</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;">${isPessoal ? '<strong style="color:#065f46;">Cartão Pessoal (Reembolsar)</strong>' : 'Cartão Empresa'}</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${photoLink}</td><td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;"><strong>${formatCurrency(exp.amount)}</strong></td></tr>`;
+        }).join('');
+
+        const photosGalleryHtml = expensesWithPhotos.length > 0 ? sortedExpenses.map((exp, idx) => {
+          if (!exp.receiptImage) return '';
+          return `<div id="nota-${exp.id}" style="border:1px solid #cbd5e1;border-radius:12px;padding:12px;background:#f8fafc;margin-bottom:16px;break-inside:avoid;"><div style="display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px;"><strong>#${idx + 1} - ${escapeHtml(exp.description)} (${formatCurrency(exp.amount)})</strong><a href="#topo" style="color:#059669;font-size:11px;font-weight:bold;">↑ Topo</a></div><div style="font-size:11px;color:#475569;margin-bottom:8px;">${formatDateBR(exp.date)} • ${escapeHtml(exp.city || 'Outros')}</div><img src="${exp.receiptImage}" style="max-width:100%;max-height:380px;object-fit:contain;border-radius:8px;border:1px solid #e2e8f0;" /></div>`;
+        }).join('') : '<p style="color:#64748b;font-size:12px;">Nenhuma foto anexada neste período.</p>';
+
+        const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>Dossiê Reembolso - ${escapeHtml(selectedPeriodTitle)}</title></head><body id="topo" style="font-family:sans-serif;background:#f1f5f9;padding:20px;color:#1e293b;"><div style="max-width:960px;margin:0 auto;background:#fff;padding:28px;border-radius:16px;border:1px solid #e2e8f0;"><h1 style="color:#065f46;font-size:20px;margin:0 0 12px 0;">🌱 RELATÓRIO DE PRESTAÇÃO DE CONTAS E REEMBOLSO</h1><p style="font-size:13px;margin:4px 0;"><strong>Consultor:</strong> ${escapeHtml(consultantInfo.name)} | <strong>Empresa:</strong> ${escapeHtml(consultantInfo.company)} | <strong>Período:</strong> ${escapeHtml(selectedPeriodTitle)}</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0;"><div style="background:#ecfdf5;border:2px solid #10b981;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:bold;color:#065f46;">A REEMBOLSAR (CARTÃO PESSOAL)</div><div style="font-size:22px;font-weight:800;color:#064e3b;">${formatCurrency(totals.pessoal)}</div></div><div style="background:#f8fafc;border:1px solid #cbd5e1;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:bold;color:#475569;">CARTÃO EMPRESA</div><div style="font-size:22px;font-weight:800;">${formatCurrency(totals.empresa)}</div></div><div style="background:#f8fafc;border:1px solid #cbd5e1;padding:14px;border-radius:10px;"><div style="font-size:11px;font-weight:bold;color:#475569;">TOTAL GERAL</div><div style="font-size:22px;font-weight:800;">${formatCurrency(totals.geral)}</div></div></div><div style="border:1px solid #e2e8f0;padding:16px;border-radius:12px;margin-bottom:20px;"><h3 style="margin:0 0 10px 0;font-size:13px;text-transform:uppercase;">Despesas por Categoria</h3>${categoryBarsHtml}</div><table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:28px;"><thead><tr style="background:#f1f5f9;text-align:left;"><th style="padding:8px;">Data</th><th style="padding:8px;">Cidade</th><th style="padding:8px;">Descrição</th><th style="padding:8px;">Categoria</th><th style="padding:8px;">Pagamento</th><th style="padding:8px;text-align:center;">Foto</th><th style="padding:8px;text-align:right;">Valor</th></tr></thead><tbody>${tableRowsHtml}</tbody></table><h3 style="font-size:14px;border-top:2px dashed #cbd5e1;padding-top:20px;">📎 Anexo Fotográfico das Notas (${expensesWithPhotos.length})</h3>${photosGalleryHtml}</div></body></html>`;
+
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `Dossie_Reembolso_Com_Fotos_${periodLabel}.html`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('Dossiê Digital com fotos baixado!');
+      };
+
+      return (
+        <div className="min-h-screen pb-24 md:pb-12">
+          {toast && (
+            <div className={`fixed top-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-sm font-semibold text-white ${toast.type === 'error' ? 'bg-red-600' : toast.type === 'warning' ? 'bg-amber-600' : 'bg-emerald-800'}`}>
+              <Icon name={toast.type === 'error' || toast.type === 'warning' ? 'alert-circle' : 'check-circle-2'} className="w-5 h-5" />
+              <span>{toast.message}</span>
+            </div>
+          )}
+
+          {/* CABEÇALHO */}
+          <header className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white shadow-lg sticky top-0 z-30">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="bg-emerald-500/20 border border-emerald-400/30 p-2.5 rounded-xl">
+                    <Icon name="sprout" className="w-7 h-7 text-emerald-300" />
+                  </div>
+                  <div>
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
+                      AgroReembolso <span className="text-emerald-300 font-extrabold">Pro</span>
+                    </h1>
+                    <p className="text-xs text-emerald-100/80">Leitor de Notas IA • Roteiro Norte MT • Fechamento Mensal</p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => handleOpenNewModal(true)}
+                  className="md:hidden flex items-center gap-1.5 bg-emerald-400 text-emerald-950 font-bold px-3.5 py-2.5 rounded-xl shadow"
+                >
+                  <Icon name="camera" className="w-5 h-5" />
+                  <span>Escanear</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-2.5 py-1.5">
+                  <Icon name="calendar" className="w-4 h-4 text-emerald-300 mr-2" />
+                  <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="bg-transparent text-sm font-semibold text-white focus:outline-none">
+                    <option value="ALL" className="text-slate-900">Ano Todo</option>
+                    {MONTHS.map(m => <option key={m.value} value={m.value} className="text-slate-900">{m.label}</option>)}
+                  </select>
+                </div>
+
+                <div className="flex items-center bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-2.5 py-1.5">
+                  <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="bg-transparent text-sm font-semibold text-white focus:outline-none">
+                    {availableYears.map(yr => <option key={yr} value={yr} className="text-slate-900">{yr}</option>)}
+                    <option value="ALL" className="text-slate-900">Todos os Anos</option>
+                  </select>
+                </div>
+
+                <button onClick={() => handleOpenNewModal(false)} className="hidden md:flex items-center gap-2 bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold px-4 py-2 rounded-xl shadow">
+                  <Icon name="camera" className="w-4 h-4" />
+                  <span>Escanear Nota (IA)</span>
+                </button>
+
+                <button onClick={() => setIsClosingModalOpen(true)} className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold px-3.5 py-2 rounded-xl text-sm">
+                  <Icon name="file-spreadsheet" className="w-4 h-4 text-emerald-300" />
+                  <span>Fechar Mês / Relatório</span>
+                </button>
+
+                <button onClick={() => setIsSettingsModalOpen(true)} title="Configurar Chave API" className="relative bg-white/10 hover:bg-white/20 text-white border border-white/20 p-2 rounded-xl">
+                  <Icon name="settings" className="w-4 h-4 text-emerald-300" />
+                  {geminiApiKey && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400" />}
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* CONTEÚDO PRINCIPAL */}
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+            {/* CARDS KPI */}
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-6 shadow-md">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase bg-white/20 px-2.5 py-1 rounded-lg">A Receber de Volta (Reembolso)</span>
+                  <Icon name="credit-card" className="w-5 h-5 text-emerald-200" />
+                </div>
+                <div className="text-3xl sm:text-4xl font-extrabold my-2">{formatCurrency(totals.pessoal)}</div>
+                <p className="text-xs text-emerald-100">Pago no seu <strong>Cartão Pessoal</strong> ({totals.pessoalCount} notas)</p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">Cartão Empresa</span>
+                  <Icon name="briefcase" className="w-5 h-5 text-slate-500" />
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-800 my-2">{formatCurrency(totals.empresa)}</div>
+                <p className="text-xs text-slate-500">Gastos diretos no cartão corporativo</p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">Total ({selectedPeriodTitle})</span>
+                  <Icon name="trending-up" className="w-5 h-5 text-amber-600" />
+                </div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-slate-800 my-2">{formatCurrency(totals.geral)}</div>
+                <p className="text-xs text-slate-500">{totals.count} comprovantes no período</p>
+              </div>
+            </section>
+
+            {/* GRÁFICOS MÊS A MÊS E POR CATEGORIA */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                <h3 className="text-base font-bold text-slate-800 mb-1">Evolução Mês a Mês ({selectedYear === 'ALL' ? '2026' : selectedYear})</h3>
+                <p className="text-xs text-slate-500 mb-4">Verde: Cartão Pessoal (Reembolso) • Escuro: Cartão Empresa</p>
+                <div className="grid grid-cols-12 gap-1.5 items-end h-48 pt-4 border-b border-slate-200">
+                  {monthlyChartData.map((m) => {
+                    const pHeight = Math.round((m.pessoal / maxMonthlyTotal) * 100);
+                    const eHeight = Math.round((m.empresa / maxMonthlyTotal) * 100);
+                    return (
+                      <div key={m.name} className="flex flex-col items-center h-full justify-end group relative">
+                        <div className="w-full max-w-[26px] flex flex-col justify-end rounded-t overflow-hidden" style={{ height: '85%' }}>
+                          <div style={{ height: `${eHeight}%` }} className="bg-slate-700 w-full transition-all" title={`Empresa: ${formatCurrency(m.empresa)}`} />
+                          <div style={{ height: `${pHeight}%` }} className="bg-emerald-500 w-full transition-all" title={`Pessoal: ${formatCurrency(m.pessoal)}`} />
+                        </div>
+                        <span className="text-[10px] font-bold text-slate-500 mt-1.5">{m.name}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-slate-800 mb-1">Despesas por Categoria</h3>
+                  <p className="text-xs text-slate-500 mb-3">{selectedPeriodTitle}</p>
+                  {categoryChartData.length > 0 ? (
+                    <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                      {categoryChartData.map(c => {
+                        const pct = totals.geral > 0 ? Math.round((c.value / totals.geral) * 100) : 0;
+                        return (
+                          <div key={c.id} className="text-xs">
+                            <div className="flex justify-between font-semibold mb-0.5">
+                              <span>{c.name}</span>
+                              <span>{formatCurrency(c.value)} ({pct}%)</span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                              <div style={{ width: `${Math.max(pct, 3)}%`, backgroundColor: c.color }} className="h-full rounded-full" />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : <p className="text-xs text-slate-400 py-8 text-center">Sem lançamentos no período.</p>}
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-100">
+                  <div className="text-[11px] font-bold text-slate-500 uppercase mb-2">Comparativo Ano a Ano</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {yearOverYearData.map(y => (
+                      <button key={y.year} onClick={() => { setSelectedYear(y.year); setSelectedMonth('ALL'); }} className="p-2 rounded-xl border border-slate-200 bg-slate-50 text-left hover:bg-emerald-50">
+                        <div className="text-xs font-bold">{y.year}</div>
+                        <div className="text-sm font-extrabold">{formatCurrency(y.total)}</div>
+                        <div className="text-[11px] text-emerald-700 font-semibold">Reemb: {formatCurrency(y.pessoal)}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* CIDADES / ROTA NORTE MT */}
+            <section className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                  <Icon name="map-pin" className="w-5 h-5 text-emerald-600" />
+                  <span>Gastos por Cidade / Rota ({selectedPeriodTitle})</span>
+                </h3>
+                {cityFilter !== 'ALL' && (
+                  <button onClick={() => setCityFilter('ALL')} className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                    Limpar: {cityFilter} ✕
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {cityChartData.map(item => (
+                  <button
+                    key={item.city}
+                    onClick={() => setCityFilter(cityFilter === item.city ? 'ALL' : item.city)}
+                    className={`p-3 rounded-xl border text-left transition-all ${cityFilter === item.city ? 'bg-emerald-50 border-emerald-500' : 'bg-slate-50 border-slate-200'}`}
+                  >
+                    <div className="font-bold text-sm text-slate-900 truncate">{item.city}</div>
+                    <div className="text-base font-extrabold text-slate-900 my-0.5">{formatCurrency(item.total)}</div>
+                    <div className="text-[11px] text-emerald-700 font-semibold">Reemb: {formatCurrency(item.pessoal)} ({item.count}x)</div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* LISTA DE NOTAS */}
+            <section className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+              <div className="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-lg font-bold text-slate-800">Notas e Recibos ({filteredExpenses.length})</h3>
+                <div className="flex flex-wrap gap-2">
+                  <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)} className="bg-slate-100 text-xs font-bold rounded-xl px-3 py-2 border border-slate-200">
+                    <option value="ALL">Todos os Cartões</option>
+                    <option value="pessoal">Cartão Pessoal (Reembolso)</option>
+                    <option value="empresa">Cartão Empresa</option>
+                  </select>
+                  <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="bg-slate-100 text-xs font-bold rounded-xl px-3 py-2 border border-slate-200">
+                    <option value="ALL">Todas as Cidades</option>
+                    {allCitiesList.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="bg-slate-100 text-xs font-bold rounded-xl px-3 py-2 border border-slate-200">
+                    <option value="ALL">Todas Categorias</option>
+                    {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {filteredExpenses.map(exp => {
+                  const catObj = CATEGORIES.find(c => c.id === exp.category) || CATEGORIES[0];
+                  const isPessoal = exp.paymentMethod === 'pessoal';
+                  return (
+                    <div key={exp.id} className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`p-3 rounded-xl border ${catObj.bg}`}>
+                          <Icon name={catObj.icon} className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="font-bold text-slate-900 text-sm sm:text-base truncate">{exp.description}</h4>
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${isPessoal ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
+                              {isPessoal ? 'Cartão Pessoal (Reembolsar)' : 'Cartão Empresa'}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500 mt-1">
+                            {formatDateBR(exp.date)} • <strong className="text-emerald-800">{exp.city || 'Outros'}</strong> • {catObj.name}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-3">
+                        <div className="text-base sm:text-lg font-extrabold text-slate-900">{formatCurrency(exp.amount)}</div>
+                        <div className="flex items-center gap-1">
+                          {exp.receiptImage && (
+                            <button onClick={() => setPreviewReceipt(exp)} className="p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <Icon name="eye" className="w-4 h-4" />
+                            </button>
+                          )}
+                          {deleteConfirmId === exp.id ? (
+                            <div className="flex gap-1 bg-red-50 px-2 py-1 rounded-lg border border-red-200">
+                              <button onClick={() => handleDeleteExpense(exp.id)} className="text-xs font-bold text-red-600">Sim</button>
+                              <button onClick={() => setDeleteConfirmId(null)} className="text-xs text-slate-500">Não</button>
+                            </div>
+                          ) : (
+                            <button onClick={() => setDeleteConfirmId(exp.id)} className="p-2 rounded-xl text-slate-400 hover:text-red-600">
+                              <Icon name="trash-2" className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </main>
+
+          {/* BARRA INFERIOR MOBILE */}
+          <div className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-4 py-3 flex items-center gap-2 z-30 shadow-lg">
+            <button onClick={() => handleOpenNewModal(true)} className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold py-3 rounded-xl shadow">
+              <Icon name="camera" className="w-5 h-5" />
+              <span>Foto da Nota (IA)</span>
+            </button>
+            <button onClick={() => handleOpenNewModal(false)} className="px-4 py-3 rounded-xl bg-slate-100 text-slate-800 font-bold border border-slate-200">
+              <Icon name="plus" className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* MODAL SCANNER / NOVA DESPESA */}
+          {isAddModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden my-6">
+                <div className="bg-emerald-900 text-white px-6 py-4 flex items-center justify-between">
+                  <h3 className="font-bold text-lg">Escanear Nota ou Lançar Despesa</h3>
+                  <button onClick={() => setIsAddModalOpen(false)}><Icon name="x" className="w-5 h-5" /></button>
+                </div>
+
+                <form onSubmit={handleSaveExpense} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                  <div className="bg-emerald-50 border-2 border-dashed border-emerald-300 rounded-2xl p-4 text-center">
+                    <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleFileSelected} className="hidden" />
+                    <input ref={galleryInputRef} type="file" accept="image/*" onChange={handleFileSelected} className="hidden" />
+
+                    {isScanning ? (
+                      <div className="py-4 text-emerald-800 font-bold text-sm">Lendo nota fiscal com IA...</div>
+                    ) : (
+                      <div className="space-y-2">
+                        {formData.receiptImage && <img src={formData.receiptImage} className="max-h-36 mx-auto rounded-lg border" />}
+                        <div className="flex flex-wrap justify-center gap-2">
+                          <button type="button" onClick={() => cameraInputRef.current?.click()} className="flex items-center gap-1.5 bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl">
+                            <Icon name="camera" className="w-4 h-4" /> Tirar Foto
+                          </button>
+                          <button type="button" onClick={() => galleryInputRef.current?.click()} className="flex items-center gap-1.5 bg-white text-emerald-800 border border-emerald-300 text-xs font-bold px-4 py-2.5 rounded-xl">
+                            <Icon name="upload" className="w-4 h-4" /> Galeria
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <button type="button" onClick={() => setFormData({ ...formData, paymentMethod: 'pessoal' })} className={`p-3 rounded-xl border-2 text-left ${formData.paymentMethod === 'pessoal' ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200'}`}>
+                      <div className="font-bold text-sm">Meu Cartão Pessoal</div>
+                      <div className="text-[11px] text-emerald-700 font-semibold">Empresa me reembolsa</div>
+                    </button>
+                    <button type="button" onClick={() => setFormData({ ...formData, paymentMethod: 'empresa' })} className={`p-3 rounded-xl border-2 text-left ${formData.paymentMethod === 'empresa' ? 'border-slate-800 bg-slate-100' : 'border-slate-200'}`}>
+                      <div className="font-bold text-sm">Cartão Empresa</div>
+                      <div className="text-[11px] text-slate-500">Corporativo</div>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold mb-1">Valor Total (R$) *</label>
+                      <input type="number" step="0.01" required placeholder="0,00" value={formData.amount} onChange={(e) => setFormData({ ...formData, amount: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 font-extrabold" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold mb-1">Data *</label>
+                      <input type="date" required value={formData.date} onChange={(e) => setFormData({ ...formData, date: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold mb-1">Cidade / Município *</label>
+                      <select value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        {allCitiesList.map(c => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
+                    {formData.city === 'Outros' && (
+                      <div>
+                        <label className="block text-xs font-bold mb-1">Qual cidade?</label>
+                        <input type="text" placeholder="Ex: Sorriso - MT" value={formData.customCityInput} onChange={(e) => setFormData({ ...formData, customCityInput: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-emerald-400 text-sm" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold mb-1">Estabelecimento / Descrição *</label>
+                    <input type="text" required placeholder="Ex: Posto Ipiranga - Diesel" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold mb-1">Categoria *</label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {CATEGORIES.map(cat => (
+                        <button key={cat.id} type="button" onClick={() => setFormData({ ...formData, category: cat.id })} className={`p-2 rounded-xl border text-left ${formData.category === cat.id ? 'border-emerald-600 bg-emerald-50 font-bold' : 'border-slate-200'}`}>
+                          <div className="text-[11px]">{cat.name}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold mb-1">Observações</label>
+                    <input type="text" value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button type="button" onClick={() => setIsAddModalOpen(false)} className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600">Cancelar</button>
+                    <button type="submit" className="px-6 py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white">Salvar</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL FECHAMENTO DE MÊS */}
+          {isClosingModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+              <div id="printable-report-area" className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-6">
+                <div className="no-print bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold">Fechamento de Mês para Reembolso</span>
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={handleExportDossierHTML} className="bg-emerald-500 text-emerald-950 text-xs font-extrabold px-3 py-2 rounded-xl">Baixar Dossiê c/ Fotos</button>
+                    <button onClick={handleExportCSV} className="bg-slate-700 text-white text-xs font-bold px-3 py-2 rounded-xl">Excel (CSV)</button>
+                    <button onClick={() => window.print()} className="bg-white text-slate-900 text-xs font-bold px-3 py-2 rounded-xl">Imprimir / PDF</button>
+                    <button onClick={() => setIsClosingModalOpen(false)} className="p-1.5 text-slate-400"><Icon name="x" className="w-5 h-5" /></button>
+                  </div>
+                </div>
+
+                <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                  <div className="border-b pb-4 flex flex-col sm:flex-row justify-between gap-4">
+                    <div className="space-y-1 flex-1">
+                      <h2 className="text-lg font-extrabold text-emerald-800">RELATÓRIO DE PRESTAÇÃO DE CONTAS E REEMBOLSO</h2>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div>Consultor: <input value={consultantInfo.name} onChange={e => setConsultantInfo({ ...consultantInfo, name: e.target.value })} className="font-bold border-b" /></div>
+                        <div>Empresa: <input value={consultantInfo.company} onChange={e => setConsultantInfo({ ...consultantInfo, company: e.target.value })} className="font-bold border-b" /></div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs text-slate-500">Período</div>
+                      <div className="font-extrabold">{selectedPeriodTitle}</div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="bg-emerald-50 border-2 border-emerald-500 p-3 rounded-xl">
+                      <div className="text-xs font-bold text-emerald-800">A REEMBOLSAR (CARTÃO PESSOAL)</div>
+                      <div className="text-xl font-extrabold text-emerald-950">{formatCurrency(totals.pessoal)}</div>
+                    </div>
+                    <div className="bg-slate-50 border p-3 rounded-xl">
+                      <div className="text-xs font-bold text-slate-600">CARTÃO EMPRESA</div>
+                      <div className="text-xl font-extrabold">{formatCurrency(totals.empresa)}</div>
+                    </div>
+                    <div className="bg-slate-50 border p-3 rounded-xl">
+                      <div className="text-xs font-bold text-slate-600">TOTAL GERAL</div>
+                      <div className="text-xl font-extrabold">{formatCurrency(totals.geral)}</div>
+                    </div>
+                  </div>
+
+                  {/* Gráfico por Categoria no Relatório */}
+                  {categoryChartData.length > 0 && (
+                    <div className="border rounded-xl p-4 bg-slate-50">
+                      <h4 className="text-xs font-bold uppercase mb-2">Gráfico de Despesas por Categoria</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {categoryChartData.map(c => {
+                          const pct = totals.geral > 0 ? (c.value / totals.geral) * 100 : 0;
+                          return (
+                            <div key={c.id} className="text-xs">
+                              <div className="flex justify-between font-bold mb-0.5">
+                                <span>{c.name}</span>
+                                <span>{formatCurrency(c.value)} ({pct.toFixed(1)}%)</span>
+                              </div>
+                              <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                                <div style={{ width: `${Math.max(pct, 2)}%`, backgroundColor: c.color }} className="h-full" />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-100 border-b">
+                        <th className="p-2">Data</th>
+                        <th className="p-2">Cidade</th>
+                        <th className="p-2">Descrição</th>
+                        <th className="p-2">Pagamento</th>
+                        <th className="p-2 text-right">Valor</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {periodExpenses.slice().sort((a, b) => a.date.localeCompare(b.date)).map(exp => (
+                        <tr key={exp.id}>
+                          <td className="p-2">{formatDateBR(exp.date)}</td>
+                          <td className="p-2 font-semibold">{exp.city || 'Outros'}</td>
+                          <td className="p-2">{exp.description}</td>
+                          <td className="p-2">{exp.paymentMethod === 'pessoal' ? 'Cartão Pessoal (Reembolsar)' : 'Cartão Empresa'}</td>
+                          <td className="p-2 text-right font-bold">{formatCurrency(exp.amount)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL CONFIGURAÇÕES (CHAVE API) */}
+          {isSettingsModalOpen && (
+            <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+                <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                  <h3 className="font-bold">Configurações da IA (Chave API)</h3>
+                  <button onClick={() => setIsSettingsModalOpen(false)}><Icon name="x" className="w-5 h-5" /></button>
+                </div>
+                <div className="p-6 space-y-4">
+                  <p className="text-xs text-slate-600">Cole abaixo sua chave do Google AI Studio para habilitar a leitura automática de fotos das notas fiscais:</p>
+                  <input type="password" placeholder="AQ.Ab8RN6... ou AIza..." value={geminiApiKey} onChange={e => setGeminiApiKey(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono" />
+                  <div className="flex justify-end gap-2">
+                    <button onClick={() => { setIsSettingsModalOpen(false); showToast('Chave salva!'); }} className="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white">Salvar e Fechar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MODAL PREVIEW FOTO */}
+          {previewReceipt && (
+            <div onClick={() => setPreviewReceipt(null)} className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+              <div onClick={e => e.stopPropagation()} className="bg-white rounded-2xl max-w-lg w-full overflow-hidden">
+                <div className="p-3 bg-slate-900 text-white flex justify-between items-center text-sm font-bold">
+                  <span>{previewReceipt.description} - {formatCurrency(previewReceipt.amount)}</span>
+                  <button onClick={() => setPreviewReceipt(null)}><Icon name="x" className="w-5 h-5" /></button>
+                </div>
+                <div className="p-4 bg-slate-100 flex justify-center">
+                  <img src={previewReceipt.receiptImage} className="max-h-[75vh] object-contain rounded" />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
