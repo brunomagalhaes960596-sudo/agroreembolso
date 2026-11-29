@@ -164,7 +164,7 @@
       return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
     };
 
-    const compressReceiptImage = (file, maxWidth = 1024, quality = 0.75) => {
+    const compressReceiptImage = (file, maxWidth = 1400, quality = 0.85) => {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.readAsDataURL(file);
@@ -194,15 +194,15 @@
     async function analyzeReceiptWithGemini(base64DataUrl, customApiKey = "") {
       const apiKey = customApiKey.trim();
       if (!apiKey) {
-        throw new Error('Configure sua chave API do Gemini na engrenagem ⚙️ antes de escanear.');
+        throw new Error('Chave API ausente! Feche esta janela, toque na engrenagem ⚙️ no topo e cole sua chave do Google AI Studio.');
       }
 
       const base64Clean = base64DataUrl.split(',')[1];
       const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
 
       const prompt = `Você é um assistente contábil especialista em despesas de viagem de Consultores Agrônomos no Norte de Mato Grosso, Brasil.
-Analise esta foto de nota fiscal, cupom fiscal, recibo de pedágio, posto de combustível, hotel ou restaurante.
-Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markdown) com estas 6 chaves:
+Analise esta foto de nota fiscal, cupom fiscal, recibo de pedágio, posto de combustível, hotel ou restaurante (mesmo se estiver rotacionada).
+Extraia com precisão e responda APENAS um objeto JSON válido com estas 6 chaves:
 1. "description": Nome do estabelecimento e breve resumo do item principal.
 2. "amount": Valor total numérico da nota em Reais (apenas número, ex: 145.50).
 3. "date": Data da emissão no formato YYYY-MM-DD. Se ilegível, use ${new Date().toISOString().split('T')[0]}.
@@ -224,7 +224,7 @@ Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markd
         }
       };
 
-      const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const modelsToTry = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
       let lastError = null;
 
       for (const modelName of modelsToTry) {
@@ -272,7 +272,7 @@ Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markd
         }
       }
 
-      throw new Error(`Falha na leitura IA: ${lastError?.message || 'Verifique sua chave API'}`);
+      throw new Error(`Erro da IA: ${lastError?.message || 'Verifique sua chave API na engrenagem ⚙️'}`);
     }
 
     function App() {
@@ -341,6 +341,7 @@ Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markd
       });
       const [isScanning, setIsScanning] = useState(false);
       const [scanSuccess, setScanSuccess] = useState(false);
+      const [scanError, setScanError] = useState('');
 
       const cameraInputRef = useRef(null);
       const galleryInputRef = useRef(null);
@@ -486,6 +487,7 @@ Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markd
           receiptImage: null
         });
         setScanSuccess(false);
+        setScanError('');
         setIsAddModalOpen(true);
         if (autoTriggerCamera) {
           setTimeout(() => { if (cameraInputRef.current) cameraInputRef.current.click(); }, 250);
@@ -497,6 +499,7 @@ Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markd
         if (!file) return;
         setIsScanning(true);
         setScanSuccess(false);
+        setScanError('');
 
         try {
           const compressedBase64 = await compressReceiptImage(file);
@@ -518,7 +521,9 @@ Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markd
           setScanSuccess(true);
           showToast('Nota lida com sucesso pela IA!');
         } catch (err) {
-          showToast(err.message || 'Foto anexada! Preencha os dados manualmente ou configure sua chave API.', 'warning');
+          const msg = err.message || 'Não foi possível ler automaticamente.';
+          setScanError(msg);
+          showToast(msg, 'warning');
         } finally {
           setIsScanning(false);
           e.target.value = '';
@@ -931,6 +936,16 @@ Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markd
                     ) : (
                       <div className="space-y-2">
                         {formData.receiptImage && <img src={formData.receiptImage} className="max-h-36 mx-auto rounded-lg border" />}
+                        {scanSuccess && (
+                          <div className="text-xs font-bold text-emerald-800 bg-emerald-100 px-3 py-1.5 rounded-lg inline-block">
+                            ✓ Dados extraídos pela IA com sucesso!
+                          </div>
+                        )}
+                        {scanError && (
+                          <div className="text-xs font-bold text-red-700 bg-red-100 border border-red-300 px-3 py-2 rounded-lg text-left">
+                            ⚠️ {scanError}
+                          </div>
+                        )}
                         <div className="flex flex-wrap justify-center gap-2">
                           <button type="button" onClick={() => cameraInputRef.current?.click()} className="flex items-center gap-1.5 bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl">
                             <Icon name="camera" className="w-4 h-4" /> Tirar Foto
