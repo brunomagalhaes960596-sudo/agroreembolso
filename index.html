@@ -3,8 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>index.html</title>
+  <title>AgroReembolso Pro</title>
   <meta name="theme-color" content="#064e3b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AgroReembolso" />
+
+  <!-- Ícone do App para Tela Inicial (Android & iPhone) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Ccircle cx='256' cy='256' r='190' fill='%2310b981' fill-opacity='0.18'/%3E%3Cpath d='M256 380V210M256 260c0-55 45-95 100-95 0 55-45 95-100 95zM256 225c0-50-40-85-90-85 0 50 40 85 90 85zM185 380h142' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V210M256 260c0-55 45-95 100-95 0 55-45 95-100 95zM256 225c0-50-40-85-90-85 0 50 40 85 90 85zM185 380h142' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -83,6 +90,7 @@
     ];
 
     const CITIES_MT = [
+      'Sorriso - MT',
       'Nova Ubiratã - MT',
       'Tapurah - MT',
       'Sinop - MT',
@@ -189,18 +197,17 @@
         throw new Error('Configure sua chave API do Gemini na engrenagem ⚙️ antes de escanear.');
       }
 
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent`;
       const base64Clean = base64DataUrl.split(',')[1];
       const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
 
       const prompt = `Você é um assistente contábil especialista em despesas de viagem de Consultores Agrônomos no Norte de Mato Grosso, Brasil.
 Analise esta foto de nota fiscal, cupom fiscal, recibo de pedágio, posto de combustível, hotel ou restaurante.
-Extraia com precisão:
+Extraia com precisão e responda APENAS um objeto JSON válido (sem crases markdown) com estas 6 chaves:
 1. "description": Nome do estabelecimento e breve resumo do item principal.
 2. "amount": Valor total numérico da nota em Reais (apenas número, ex: 145.50).
 3. "date": Data da emissão no formato YYYY-MM-DD. Se ilegível, use ${new Date().toISOString().split('T')[0]}.
 4. "category": Um destes IDs exatos: "combustivel", "hotel", "pedagio", "alimentacao", "acao_produtor", "ferramenta", "lavagem", "manutencao".
-5. "city": Se corresponder a uma destas cidades de MT, retorne o nome exato: "Nova Ubiratã - MT", "Tapurah - MT", "Sinop - MT", "Marcelândia - MT", "Vera - MT", "Feliz Natal - MT", "Santa Carmem - MT", "Juara - MT", "Ipiranga do Norte - MT", "Itaúba - MT". Caso contrário, retorne "Cidade - UF" ou "Outros".
+5. "city": Se corresponder a uma destas cidades de MT, retorne o nome exato: "Sorriso - MT", "Nova Ubiratã - MT", "Tapurah - MT", "Sinop - MT", "Marcelândia - MT", "Vera - MT", "Feliz Natal - MT", "Santa Carmem - MT", "Juara - MT", "Ipiranga do Norte - MT", "Itaúba - MT". Caso contrário, retorne "Cidade - UF" ou "Outros".
 6. "notes": Observação útil (CNPJ, litros, placa, etc.).`;
 
       const payload = {
@@ -213,46 +220,59 @@ Extraia com precisão:
         }],
         generationConfig: {
           responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              description: { type: "STRING" },
-              amount: { type: "NUMBER" },
-              date: { type: "STRING" },
-              category: { type: "STRING" },
-              city: { type: "STRING" },
-              notes: { type: "STRING" }
-            },
-            required: ["description", "amount", "date", "category", "city"]
-          }
+          temperature: 0.1
         }
       };
 
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-goog-api-key': apiKey
-        },
-        body: JSON.stringify(payload)
-      });
+      const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      let lastError = null;
 
-      if (!response.ok) throw new Error(`Erro HTTP ${response.status}`);
-      const result = await response.json();
-      const textResponse = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!textResponse) throw new Error('Resposta vazia da IA');
+      for (const modelName of modelsToTry) {
+        try {
+          const isStandardKey = apiKey.startsWith('AIza');
+          const apiUrl = isStandardKey
+            ? `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`
+            : `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 
-      const parsed = JSON.parse(textResponse);
-      const validCategory = CATEGORIES.some(c => c.id === parsed.category) ? parsed.category : 'alimentacao';
+          const headers = { 'Content-Type': 'application/json' };
+          if (!isStandardKey) {
+            headers['X-goog-api-key'] = apiKey;
+          }
 
-      return {
-        description: parsed.description || 'Nota Fiscal Escaneada',
-        amount: Number(parsed.amount) || 0,
-        date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : new Date().toISOString().split('T')[0],
-        category: validCategory,
-        city: parsed.city || 'Sinop - MT',
-        notes: parsed.notes || ''
-      };
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            const errBody = await response.json().catch(() => ({}));
+            const apiMsg = errBody?.error?.message || `Erro HTTP ${response.status}`;
+            throw new Error(apiMsg);
+          }
+
+          const result = await response.json();
+          const textResponse = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!textResponse) throw new Error('A IA não retornou texto da imagem.');
+
+          const cleanJson = textResponse.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+          const parsed = JSON.parse(cleanJson);
+          const validCategory = CATEGORIES.some(c => c.id === parsed.category) ? parsed.category : 'alimentacao';
+
+          return {
+            description: parsed.description || 'Nota Fiscal Escaneada',
+            amount: Number(String(parsed.amount).replace(',', '.')) || 0,
+            date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : new Date().toISOString().split('T')[0],
+            category: validCategory,
+            city: parsed.city || 'Sinop - MT',
+            notes: parsed.notes || ''
+          };
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      throw new Error(`Falha na leitura IA: ${lastError?.message || 'Verifique sua chave API'}`);
     }
 
     function App() {
