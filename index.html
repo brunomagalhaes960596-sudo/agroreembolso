@@ -17,23 +17,12 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
-  <!-- Conversor HEIC + OCR Local Ilimitado -->
-  <script src="https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- Conversor HEIC + OCR Local Ilimitado (carregamento não-bloqueante) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-  <!-- Sincronização P2P / Nuvem em Tempo Real -->
-  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
-  <script>
-    try {
-      window.__agroGun = Gun([
-        'https://gun-manhattan.herokuapp.com/gun',
-        'https://relay.peer.ooo/gun',
-        'https://peer.wallie.io/gun'
-      ]);
-    } catch (e) {
-      window.__agroGun = null;
-    }
-  </script>
+  <!-- Sincronização P2P / Nuvem em Tempo Real (carregamento seguro) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/gun/gun.js" onload="try{window.__agroGun=Gun(['https://gun-manhattan.herokuapp.com/gun','https://relay.peer.ooo/gun','https://peer.wallie.io/gun']);}catch(e){window.__agroGun=null;}"></script>
 
   <style>
     * { box-sizing: border-box; }
@@ -64,7 +53,19 @@
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;color:#064e3b;background:#f8fafc;padding:20px;text-align:center;">
+      <div style="font-size:22px;font-weight:800;margin-bottom:8px;">🌱 Carregando AgroReembolso Pro...</div>
+      <div id="load-status" style="font-size:13px;color:#475569;">Iniciando painel e sincronização...</div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', function(e) {
+      var el = document.getElementById('load-status');
+      if (el) el.innerHTML = 'Aviso de carregamento: ' + (e.message || 'verifique sua conexão e recarregue (F5)');
+    });
+  </script>
 
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
