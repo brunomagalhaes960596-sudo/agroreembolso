@@ -163,41 +163,7 @@
       { value: '12', label: 'Dezembro' },
     ];
 
-    const INITIAL_EXPENSES = [
-      {
-        id: 'demo-1',
-        description: 'Posto Ipiranga Rodovia BR-163 (Diesel S10)',
-        amount: 420.50,
-        date: '2026-11-24',
-        category: 'combustivel',
-        city: 'Sinop - MT',
-        paymentMethod: 'empresa',
-        notes: 'Abastecimento rota Sinop -> Itaúba',
-        receiptImage: null
-      },
-      {
-        id: 'demo-2',
-        description: 'Hotel Fazenda & Executivo Planalto',
-        amount: 310.00,
-        date: '2026-11-23',
-        category: 'hotel',
-        city: 'Nova Ubiratã - MT',
-        paymentMethod: 'pessoal',
-        notes: 'Diária visita técnica Fazenda Santa Fé',
-        receiptImage: null
-      },
-      {
-        id: 'demo-3',
-        description: 'Churrascaria Boi na Brasa - Almoço c/ Produtor',
-        amount: 245.80,
-        date: '2026-11-22',
-        category: 'acao_produtor',
-        city: 'Tapurah - MT',
-        paymentMethod: 'pessoal',
-        notes: 'Almoço de fechamento de área demonstrativa de soja',
-        receiptImage: null
-      }
-    ];
+    const INITIAL_EXPENSES = [];
 
     const formatCurrency = (value) =>
       new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
@@ -410,8 +376,11 @@
       const [expenses, setExpenses] = useState(() => {
         try {
           const saved = localStorage.getItem('agro_reembolso_expenses_v2');
-          return saved ? JSON.parse(saved) : INITIAL_EXPENSES;
-        } catch { return INITIAL_EXPENSES; }
+          if (!saved) return [];
+          const parsed = JSON.parse(saved);
+          // Remove automaticamente quaisquer itens fictícios de demonstração anteriores
+          return Array.isArray(parsed) ? parsed.filter(item => !String(item.id || '').startsWith('demo-')) : [];
+        } catch { return []; }
       });
 
       const [customCities, setCustomCities] = useState(() => {
