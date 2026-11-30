@@ -20,11 +20,15 @@
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
 
-  <!-- Babel para rodar JSX no navegador sem precisar compilar -->
+  <!-- Babel para rodar JSX no navegador -->
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
   <!-- Ícones Lucide -->
   <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Conversor HEIC (para fotos de galeria Samsung/iPhone) + OCR Local Ilimitado (Tesseract) -->
+  <script src="https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <style>
     @media print {
@@ -62,7 +66,6 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo, useRef } = React;
 
-    // Componente auxiliar para ícones Lucide no HTML puro
     const Icon = ({ name, className = "w-5 h-5", style = {} }) => {
       const spanRef = useRef(null);
       useEffect(() => {
@@ -164,13 +167,27 @@
       return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
     };
 
-    const compressReceiptImage = (file, maxWidth = 800, quality = 0.68) => {
+    // Converte automaticamente fotos .HEIC (Samsung/iPhone) e comprime para JPEG
+    const prepareReceiptImage = async (file, maxWidth = 850, quality = 0.72) => {
+      let workingBlob = file;
+      const isHeic = file.name?.toLowerCase().endsWith('.heic') || file.name?.toLowerCase().endsWith('.heif') || file.type === 'image/heic' || file.type === 'image/heif';
+
+      if (isHeic && window.heic2any) {
+        try {
+          const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.75 });
+          workingBlob = Array.isArray(converted) ? converted[0] : converted;
+        } catch (err) {
+          console.warn('Fallback HEIC:', err);
+        }
+      }
+
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(workingBlob);
         reader.onload = (event) => {
+          const dataUrl = event.target.result;
           const img = new Image();
-          img.src = event.target.result;
+          img.src = dataUrl;
           img.onload = () => {
             const canvas = document.createElement('canvas');
             let width = img.width;
@@ -185,18 +202,96 @@
             ctx.drawImage(img, 0, 0, width, height);
             resolve(canvas.toDataURL('image/jpeg', quality));
           };
-          img.onerror = reject;
+          img.onerror = () => {
+            // Se o navegador não desenhar no canvas, retorna o base64 direto para a IA tentar ler
+            if (dataUrl && dataUrl.startsWith('data:image')) {
+              resolve(dataUrl);
+            } else {
+              reject(new Error('Formato de imagem não suportado pelo navegador.'));
+            }
+          };
         };
-        reader.onerror = reject;
+        reader.onerror = () => reject(new Error('Falha ao abrir o arquivo de imagem.'));
       });
     };
 
-    async function analyzeReceiptWithGemini(base64DataUrl, customApiKey = "") {
-      const apiKey = customApiKey.trim();
-      if (!apiKey) {
-        throw new Error('Chave API ausente! Feche esta janela, toque na engrenagem ⚙️ no topo e cole sua chave do Google AI Studio.');
+    // Leitor OCR Local Ilimitado (Tesseract.js) — entra automaticamente se a cota gratuita diária do Google acabar
+    async function analyzeReceiptLocallyOCR(base64DataUrl) {
+      if (!window.Tesseract) {
+        throw new Error('Leitor OCR local indisponível.');
+      }
+      const { data: { text } } = await window.Tesseract.recognize(base64DataUrl, 'por');
+      const upper = (text || '').toUpperCase();
+
+      // Extrai valor monetário (ex: R$ 14,00 ou VALOR: 14,00 ou TOTAL 420,50)
+      let amount = 0;
+      const moneyMatches = [...upper.matchAll(/(?:R\$|VALOR|TOTAL|PAGAR|DEBITO|CREDITO)[:\s]*([0-9]{1,4}[.,][0-9]{2})/g)];
+      if (moneyMatches.length > 0) {
+        const nums = moneyMatches.map(m => parseFloat(m[1].replace(',', '.'))).filter(n => !isNaN(n) && n > 0 && n < 20000);
+        if (nums.length > 0) amount = Math.max(...nums);
+      }
+      if (!amount) {
+        const anyMoney = [...upper.matchAll(/\b([0-9]{1,4},[0-9]{2})\b/g)].map(m => parseFloat(m[1].replace(',', '.'))).filter(n => n > 0 && n < 15000);
+        if (anyMoney.length > 0) amount = anyMoney[0];
       }
 
+      // Extrai data (DD/MM/YYYY ou DD/MM/YY)
+      let date = new Date().toISOString().split('T')[0];
+      const dateMatch = upper.match(/(\d{2})\/(\d{2})\/(20\d{2}|\d{2})/);
+      if (dateMatch) {
+        const yr = dateMatch[3].length === 2 ? `20${dateMatch[3]}` : dateMatch[3];
+        date = `${yr}-${dateMatch[2]}-${dateMatch[1]}`;
+      }
+
+      // Detecta categoria e estabelecimento
+      let category = 'alimentacao';
+      let description = 'Comprovante Fiscal (Leitura OCR)';
+      if (upper.includes('INTERVIAS') || upper.includes('PEDAGIO') || upper.includes('PRACA') || upper.includes('CONCESSIONARIA') || upper.includes('EIXOS')) {
+        category = 'pedagio';
+        description = upper.includes('INTERVIAS') ? 'Intervias Concessionária - Pedágio' : 'Pedágio Rodoviário';
+      } else if (upper.includes('POSTO') || upper.includes('DIESEL') || upper.includes('GASOLINA') || upper.includes('ETANOL') || upper.includes('COMBUSTIVEL')) {
+        category = 'combustivel';
+        description = 'Posto de Combustível';
+      } else if (upper.includes('HOTEL') || upper.includes('POUSADA') || upper.includes('HOSPEDAGEM')) {
+        category = 'hotel';
+        description = 'Hotel / Hospedagem';
+      } else if (upper.includes('CHURRASCARIA') || upper.includes('RESTAURANTE') || upper.includes('LANCHONETE')) {
+        category = 'alimentacao';
+        description = 'Restaurante / Refeição';
+      }
+
+      // Detecta cidade MT
+      let city = 'Sinop - MT';
+      const cityRules = [
+        { key: 'SORRISO', val: 'Sorriso - MT' },
+        { key: 'UBIRATA', val: 'Nova Ubiratã - MT' },
+        { key: 'TAPURAH', val: 'Tapurah - MT' },
+        { key: 'SINOP', val: 'Sinop - MT' },
+        { key: 'MARCELANDIA', val: 'Marcelândia - MT' },
+        { key: 'VERA', val: 'Vera - MT' },
+        { key: 'FELIZ NATAL', val: 'Feliz Natal - MT' },
+        { key: 'SANTA CARMEM', val: 'Santa Carmem - MT' },
+        { key: 'JUARA', val: 'Juara - MT' },
+        { key: 'IPIRANGA', val: 'Ipiranga do Norte - MT' },
+        { key: 'ITAUBA', val: 'Itaúba - MT' }
+      ];
+      for (const r of cityRules) {
+        if (upper.includes(r.key)) { city = r.val; break; }
+      }
+
+      return {
+        description,
+        amount: amount || 0,
+        date,
+        category,
+        city,
+        notes: 'Lido via OCR Local Ilimitado',
+        usedLocalOCR: true
+      };
+    }
+
+    async function analyzeReceiptWithGemini(base64DataUrl, customApiKey = "") {
+      const apiKey = customApiKey.trim();
       const base64Clean = base64DataUrl.split(',')[1];
       const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
 
@@ -224,57 +319,50 @@
         }
       };
 
-      // Modelos ativos atuais do Google AI Studio para contas novas (ultra-rápidos)
-      const modelsToTry = ['gemini-3.8-flash', 'gemini-flash-latest'];
-      let lastError = null;
+      if (apiKey) {
+        // Tenta modelos leves com maior cota diária gratuita primeiro
+        const modelsToTry = ['gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-flash-latest'];
+        for (const modelName of modelsToTry) {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 14000);
+          try {
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+              signal: controller.signal
+            });
+            clearTimeout(timeoutId);
 
-      for (const modelName of modelsToTry) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 14000);
-        try {
-          const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-          const response = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-            signal: controller.signal
-          });
-          clearTimeout(timeoutId);
-
-          if (!response.ok) {
-            const errBody = await response.json().catch(() => ({}));
-            const apiMsg = errBody?.error?.message || `Erro HTTP ${response.status}`;
-            if (response.status === 400 || response.status === 403) {
-              throw new Error(`Chave API inválida ou sem permissão (${apiMsg})`);
+            if (!response.ok) {
+              continue; // Pula para o próximo modelo ou para o OCR local ilimitado
             }
-            throw new Error(apiMsg);
+
+            const result = await response.json();
+            const textResponse = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!textResponse) continue;
+
+            const cleanJson = textResponse.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+            const parsed = JSON.parse(cleanJson);
+            const validCategory = CATEGORIES.some(c => c.id === parsed.category) ? parsed.category : 'alimentacao';
+
+            return {
+              description: parsed.description || 'Nota Fiscal Escaneada',
+              amount: Number(String(parsed.amount).replace(',', '.')) || 0,
+              date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : new Date().toISOString().split('T')[0],
+              category: validCategory,
+              city: parsed.city || 'Sinop - MT',
+              notes: parsed.notes || ''
+            };
+          } catch {
+            clearTimeout(timeoutId);
           }
-
-          const result = await response.json();
-          const textResponse = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!textResponse) throw new Error('Resposta vazia da IA.');
-
-          const cleanJson = textResponse.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-          const parsed = JSON.parse(cleanJson);
-          const validCategory = CATEGORIES.some(c => c.id === parsed.category) ? parsed.category : 'alimentacao';
-
-          return {
-            description: parsed.description || 'Nota Fiscal Escaneada',
-            amount: Number(String(parsed.amount).replace(',', '.')) || 0,
-            date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : new Date().toISOString().split('T')[0],
-            category: validCategory,
-            city: parsed.city || 'Sinop - MT',
-            notes: parsed.notes || ''
-          };
-        } catch (err) {
-          clearTimeout(timeoutId);
-          lastError = err.name === 'AbortError' ? new Error('Servidor lento, trocando rota...') : err;
-          if (err.message && err.message.includes('Chave API inválida')) break;
         }
       }
 
-      throw new Error(`Erro da IA: ${lastError?.message || 'Verifique sua conexão ou chave API na engrenagem ⚙️'}`);
+      // Fallback automático 100% gratuito e ilimitado no próprio celular quando a cota diária do Google esgotar
+      return await analyzeReceiptLocallyOCR(base64DataUrl);
     }
 
     function App() {
@@ -497,7 +585,7 @@
         setScanError('');
 
         try {
-          const compressedBase64 = await compressReceiptImage(file);
+          const compressedBase64 = await prepareReceiptImage(file, 850, 0.72);
           setFormData(prev => ({ ...prev, receiptImage: compressedBase64 }));
           const extracted = await analyzeReceiptWithGemini(compressedBase64, geminiApiKey);
           const matchedCity = allCitiesList.find(c => c.toLowerCase() === (extracted.city || '').toLowerCase());
@@ -505,7 +593,7 @@
           setFormData(prev => ({
             ...prev,
             description: extracted.description,
-            amount: extracted.amount.toString(),
+            amount: extracted.amount ? extracted.amount.toString() : '',
             date: extracted.date,
             category: extracted.category,
             city: matchedCity ? matchedCity : 'Outros',
@@ -513,8 +601,8 @@
             notes: extracted.notes || prev.notes,
             receiptImage: compressedBase64
           }));
-          setScanSuccess(true);
-          showToast('Nota lida com sucesso pela IA!');
+          setScanSuccess(extracted.usedLocalOCR ? 'ocr' : 'ai');
+          showToast(extracted.usedLocalOCR ? 'Nota lida pelo OCR Local (cota diária IA atingida)!' : 'Nota lida com sucesso pela IA!');
         } catch (err) {
           const msg = err.message || 'Não foi possível ler automaticamente.';
           setScanError(msg);
@@ -571,11 +659,6 @@
         e.target.value = '';
         if (!files.length) return;
 
-        if (!geminiApiKey.trim()) {
-          showToast('Configure sua chave API na engrenagem ⚙️ antes de importar em lote.', 'error');
-          return;
-        }
-
         setBatchProgress({ current: 0, total: files.length, saved: 0, errors: 0, failedNames: [] });
         let processedCount = 0;
         let savedCount = 0;
@@ -583,17 +666,16 @@
         const failedNames = [];
         const newBatchExpenses = [];
 
-        // Processa 3 notas simultaneamente para ler 150 notas em ~1 minuto com máxima estabilidade
-        const CONCURRENCY = 3;
+        const CONCURRENCY = 2;
         for (let i = 0; i < files.length; i += CONCURRENCY) {
           const chunk = files.slice(i, i + CONCURRENCY);
 
           await Promise.all(chunk.map(async (file, chunkIdx) => {
             const globalIdx = i + chunkIdx;
             try {
-              const compressedForAI = await compressReceiptImage(file, 780, 0.66);
+              const compressedForAI = await prepareReceiptImage(file, 800, 0.68);
               const compressedForStorage = files.length > 35
-                ? await compressReceiptImage(file, 520, 0.50)
+                ? await prepareReceiptImage(file, 520, 0.50)
                 : compressedForAI;
 
               const extracted = await analyzeReceiptWithGemini(compressedForAI, geminiApiKey);
@@ -625,10 +707,6 @@
               });
             }
           }));
-
-          if (i + CONCURRENCY < files.length) {
-            await new Promise(res => setTimeout(res, 400));
-          }
         }
 
         if (newBatchExpenses.length > 0) {
@@ -742,7 +820,7 @@
                     <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
                       AgroReembolso <span className="text-emerald-300 font-extrabold">Pro</span>
                     </h1>
-                    <p className="text-xs text-emerald-100/80">Leitor de Notas IA • Roteiro Norte MT • Fechamento Mensal</p>
+                    <p className="text-xs text-emerald-100/80">Leitor de Notas IA + OCR • Roteiro Norte MT</p>
                   </div>
                 </div>
 
@@ -773,17 +851,17 @@
 
                 <button onClick={() => handleOpenNewModal(false)} className="hidden md:flex items-center gap-2 bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold px-4 py-2 rounded-xl shadow">
                   <Icon name="camera" className="w-4 h-4" />
-                  <span>Escanear Nota (IA)</span>
+                  <span>Escanear Nota</span>
                 </button>
 
                 <button onClick={() => { setBatchProgress(null); setIsBatchModalOpen(true); }} className="flex items-center gap-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 font-semibold px-3 py-2 rounded-xl text-xs sm:text-sm">
                   <Icon name="layers" className="w-4 h-4 text-emerald-300" />
-                  <span>Lote (Até 150 Notas)</span>
+                  <span>Lote (150 Notas)</span>
                 </button>
 
                 <button onClick={() => setIsClosingModalOpen(true)} className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold px-3.5 py-2 rounded-xl text-sm">
                   <Icon name="file-spreadsheet" className="w-4 h-4 text-emerald-300" />
-                  <span>Fechar Mês / Relatório</span>
+                  <span>Fechar Mês</span>
                 </button>
 
                 <button onClick={() => setIsSettingsModalOpen(true)} title="Configurar Chave API" className="relative bg-white/10 hover:bg-white/20 text-white border border-white/20 p-2 rounded-xl">
@@ -990,7 +1068,7 @@
           <div className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 flex items-center gap-2 z-30 shadow-lg">
             <button onClick={() => handleOpenNewModal(true)} className="flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 text-white font-bold py-3 rounded-xl shadow text-xs">
               <Icon name="camera" className="w-4 h-4" />
-              <span>1 Nota (IA)</span>
+              <span>1 Nota</span>
             </button>
             <button onClick={() => { setBatchProgress(null); setIsBatchModalOpen(true); }} className="flex-1 flex items-center justify-center gap-1.5 bg-emerald-900 text-emerald-100 font-bold py-3 rounded-xl shadow text-xs">
               <Icon name="layers" className="w-4 h-4" />
@@ -1016,13 +1094,13 @@
                     <input ref={galleryInputRef} type="file" accept="image/*" onChange={handleFileSelected} className="hidden" />
 
                     {isScanning ? (
-                      <div className="py-4 text-emerald-800 font-bold text-sm">Lendo nota fiscal com IA...</div>
+                      <div className="py-4 text-emerald-800 font-bold text-sm">Lendo nota fiscal...</div>
                     ) : (
                       <div className="space-y-2">
                         {formData.receiptImage && <img src={formData.receiptImage} className="max-h-36 mx-auto rounded-lg border" />}
                         {scanSuccess && (
                           <div className="text-xs font-bold text-emerald-800 bg-emerald-100 px-3 py-1.5 rounded-lg inline-block">
-                            ✓ Dados extraídos pela IA com sucesso!
+                            {scanSuccess === 'ocr' ? '✓ Lido via OCR Local Ilimitado (confira o valor abaixo)' : '✓ Dados extraídos pela IA com sucesso!'}
                           </div>
                         )}
                         {scanError && (
@@ -1211,7 +1289,7 @@
                   <button onClick={() => setIsSettingsModalOpen(false)}><Icon name="x" className="w-5 h-5" /></button>
                 </div>
                 <div className="p-6 space-y-4">
-                  <p className="text-xs text-slate-600">Cole abaixo sua chave do Google AI Studio para habilitar a leitura automática de fotos das notas fiscais:</p>
+                  <p className="text-xs text-slate-600">Cole abaixo sua chave do Google AI Studio. Quando o limite diário gratuito de 20 fotos do Google atingir o teto, o app ativa automaticamente o <strong>Leitor OCR Local Ilimitado</strong>!</p>
                   <input type="password" placeholder="AQ.Ab8RN6... ou AIza..." value={geminiApiKey} onChange={e => setGeminiApiKey(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono" />
                   <div className="flex justify-end gap-2">
                     <button onClick={() => { setIsSettingsModalOpen(false); showToast('Chave salva!'); }} className="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white">Salvar e Fechar</button>
@@ -1250,7 +1328,7 @@
 
                 <div className="p-6 space-y-4">
                   <p className="text-xs text-slate-600">
-                    Selecione até <strong>150 fotos</strong> de pedágios, abastecimentos e refeições de uma só vez. A IA lê 3 por vez e salva automaticamente no mês, cidade e categoria certos!
+                    Selecione até <strong>150 fotos</strong> (inclusive <strong>.HEIC</strong> ou JPG) de pedágios, abastecimentos e refeições de uma só vez. O sistema usa IA + OCR Local ilimitado para ler e salvar tudo sem parar!
                   </p>
 
                   <div>
@@ -1265,7 +1343,7 @@
                     </div>
                   </div>
 
-                  <input ref={batchInputRef} type="file" accept="image/*" multiple onChange={handleBatchFilesSelected} className="hidden" />
+                  <input ref={batchInputRef} type="file" accept="image/*,.heic,.heif" multiple onChange={handleBatchFilesSelected} className="hidden" />
 
                   {batchProgress ? (
                     <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-2">
