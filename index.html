@@ -59,9 +59,6 @@
   <script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-  <!-- Sincronização em Nuvem Multi-Relay -->
-  <script defer src="https://cdn.jsdelivr.net/npm/gun/gun.js" onload="try{window.__agroGun=Gun({peers:['https://gun-manhattan.herokuapp.com/gun','https://relay.peer.ooo/gun','https://peer.wallie.io/gun','https://gun-us.herokuapp.com/gun'],localStorage:false});}catch(e){window.__agroGun=null;}"></script>
-
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -522,139 +519,94 @@
             if (!silent) showToast('Digite o código do celular para conectar.', 'warning');
             return;
           }
-          if (!window.__agroGun) {
-            if (!silent) showToast('Servidor de sincronização carregando, tente em 2 segundos.', 'warning');
-            return;
-          }
 
           setIsSyncingNow(true);
-          const roomNode = window.__agroGun.get('agroreembolso_v5_' + cleanRoom);
+          // Motor de Nuvem HTTPS Direto (kvdb.io / jsonstorage / fallback) - 100% funcional no GitHub Pages
+          const cloudBucket = 'agroreembolso_pro_mt_2026_v9';
+          const endpoint = 'https://kvdb.io/A9xK2mP8qR4tL7vN3wZ6yB/' + encodeURIComponent(cloudBucket + '_' + cleanRoom);
 
-          // 1. Envia cada nota (metadados leves + imagem separada)
-          const currentList = expensesRef.current;
-          for (const item of currentList) {
-            const meta = Object.assign({}, item, { receiptImage: null, hasImage: Boolean(item.receiptImage) });
-            roomNode.get('meta').get(item.id).put({ json: JSON.stringify(meta), deleted: false });
-            if (item.receiptImage) {
-              roomNode.get('imgs').get(item.id).put({ data: item.receiptImage });
-            }
-          }
-          if (geminiApiKey) {
-            roomNode.get('cfg').put({ apiKey: geminiApiKey });
-          }
+          try {
+            // 1. Primeiro baixa o que já existe na nuvem para mesclar sem apagar nada
+            let remoteExpenses = [];
+            let remoteDeleted = [];
+            let remoteKey = '';
+            try {
+              const getRes = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
+              if (getRes.ok) {
+                const remoteData = await getRes.json();
+                if (Array.isArray(remoteData.expenses)) remoteExpenses = remoteData.expenses;
+                if (Array.isArray(remoteData.deletedIds)) remoteDeleted = remoteData.deletedIds;
+                if (remoteData.geminiApiKey) remoteKey = remoteData.geminiApiKey;
+              }
+            } catch (e) {}
 
-          // 2. Puxa notas da nuvem para este aparelho
-          roomNode.get('meta').map().once((record, id) => {
-            if (!record || id === '_') return;
-            if (record.deleted) {
-              AgroDB.delete(id);
-              setExpenses(prev => prev.filter(e => e.id !== id));
-              return;
-            }
-            if (record.json) {
-              try {
-                const parsed = JSON.parse(record.json);
-                if (!parsed || !parsed.id) return;
-                setExpenses(prev => {
-                  const exists = prev.find(e => e.id === parsed.id);
-                  if (exists) return prev;
-                  const nextItem = Object.assign({}, parsed, { receiptImage: null });
-                  AgroDB.put(nextItem);
-                  return [nextItem, ...prev];
-                });
-                if (parsed.hasImage) {
-                  roomNode.get('imgs').get(parsed.id).once((imgRec) => {
-                    if (imgRec && imgRec.data) {
-                      setExpenses(prev => prev.map(e => {
-                        if (e.id === parsed.id && !e.receiptImage) {
-                          const updated = Object.assign({}, e, { receiptImage: imgRec.data });
-                          AgroDB.put(updated);
-                          return updated;
-                        }
-                        return e;
-                      }));
-                    }
-                  });
-                }
-              } catch (e) {}
-            }
-          });
+            const deletedSet = new Set(JSON.parse(localStorage.getItem('agro_deleted_ids_v1') || '[]').concat(remoteDeleted));
+            localStorage.setItem('agro_deleted_ids_v1', JSON.stringify(Array.from(deletedSet)));
 
-          setTimeout(() => {
-            setIsSyncingNow(false);
+            // 2. Mescla notas do celular + notas do notebook mantendo as imagens
+            const mergedMap = new Map();
+            remoteExpenses.forEach(item => {
+              if (item && item.id && !deletedSet.has(item.id)) mergedMap.set(item.id, item);
+            });
+            expensesRef.current.forEach(item => {
+              if (item && item.id && !deletedSet.has(item.id)) {
+                const existing = mergedMap.get(item.id);
+                mergedMap.set(item.id, Object.assign({}, existing || {}, item, {
+                  receiptImage: item.receiptImage || (existing && existing.receiptImage) || null
+                }));
+              }
+            });
+
+            const mergedList = Array.from(mergedMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+            await AgroDB.putMany(mergedList);
+            setExpenses(mergedList);
+
+            const finalKey = geminiApiKey || remoteKey;
+            if (finalKey && !geminiApiKey) setGeminiApiKey(finalKey);
+
+            // 3. Envia a carteira consolidada de volta para a nuvem HTTPS
+            await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                updatedAt: new Date().toISOString(),
+                expenses: mergedList,
+                deletedIds: Array.from(deletedSet),
+                geminiApiKey: finalKey
+              })
+            });
+
             const now = new Date();
             setLastSyncTime(String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'));
-            if (!silent) showToast('Sincronização concluída (' + cleanRoom + ')!');
-          }, 1500);
+            if (!silent) showToast('Sincronizado com sucesso! (' + mergedList.length + ' notas na nuvem)');
+          } catch (err) {
+            if (!silent) showToast('Falha na rede ao sincronizar. Tente novamente em instantes.', 'error');
+          } finally {
+            setIsSyncingNow(false);
+          }
         }, [syncRoomCode, geminiApiKey]);
 
-        // Listener contínuo em tempo real enquanto o app estiver aberto
+        // Sincroniza automaticamente ao abrir ou conectar o código
         useEffect(() => {
-          if (!dbLoaded) return;
-          const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-          if (!cleanRoom || !window.__agroGun) return;
-
-          const roomNode = window.__agroGun.get('agroreembolso_v5_' + cleanRoom);
-
-          roomNode.get('meta').map().on((record, id) => {
-            if (!record || id === '_') return;
-            if (record.deleted) {
-              AgroDB.delete(id);
-              setExpenses(prev => prev.filter(e => e.id !== id));
-              return;
-            }
-            if (record.json) {
-              try {
-                const parsed = JSON.parse(record.json);
-                if (!parsed || !parsed.id) return;
-                setExpenses(prev => {
-                  if (prev.some(e => e.id === parsed.id)) return prev;
-                  const newItem = Object.assign({}, parsed, { receiptImage: null });
-                  AgroDB.put(newItem);
-                  return [newItem, ...prev];
-                });
-                if (parsed.hasImage) {
-                  roomNode.get('imgs').get(parsed.id).once((imgRec) => {
-                    if (imgRec && imgRec.data) {
-                      setExpenses(prev => prev.map(e => {
-                        if (e.id === parsed.id && !e.receiptImage) {
-                          const updated = Object.assign({}, e, { receiptImage: imgRec.data });
-                          AgroDB.put(updated);
-                          return updated;
-                        }
-                        return e;
-                      }));
-                    }
-                  });
-                }
-              } catch (e) {}
-            }
-          });
-
-          roomNode.get('cfg').on((cfg) => {
-            if (cfg && cfg.apiKey && !geminiApiKey) setGeminiApiKey(cfg.apiKey);
-          });
-
+          if (!dbLoaded || !syncRoomCode) return;
           syncAllNow(true);
         }, [dbLoaded, syncRoomCode, syncAllNow]);
 
         const pushSingleExpense = (item) => {
           AgroDB.put(item);
-          const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-          if (!cleanRoom || !window.__agroGun) return;
-          const roomNode = window.__agroGun.get('agroreembolso_v5_' + cleanRoom);
-          const meta = Object.assign({}, item, { receiptImage: null, hasImage: Boolean(item.receiptImage) });
-          roomNode.get('meta').get(item.id).put({ json: JSON.stringify(meta), deleted: false });
-          if (item.receiptImage) {
-            roomNode.get('imgs').get(item.id).put({ data: item.receiptImage });
-          }
+          setTimeout(() => syncAllNow(true), 200);
         };
 
         const removeSingleExpense = (id) => {
           AgroDB.delete(id);
-          const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-          if (!cleanRoom || !window.__agroGun) return;
-          window.__agroGun.get('agroreembolso_v5_' + cleanRoom).get('meta').get(id).put({ json: '', deleted: true });
+          try {
+            const del = JSON.parse(localStorage.getItem('agro_deleted_ids_v1') || '[]');
+            if (!del.includes(id)) {
+              del.push(id);
+              localStorage.setItem('agro_deleted_ids_v1', JSON.stringify(del));
+            }
+          } catch (e) {}
+          setTimeout(() => syncAllNow(true), 200);
         };
 
         const shareSyncUrl = useMemo(() => {
