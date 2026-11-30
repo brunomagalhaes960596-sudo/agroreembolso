@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="AgroReembolso" />
   <title>AgroReembolso Pro — Gestão de Despesas Agronômicas</title>
 
-  <!-- Ícone SVG Embutido + Manifesto PWA Dinâmico para Instalar na Tela Inicial do Celular -->
-  <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23064e3b'/%3E%3Cstop offset='100%25' stop-color='%23059669'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='372' cy='148' r='44' fill='%23fbbf24'/%3E%3C/svg%3E" />
-  <link id="apple-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <!-- Ícone SVG Embutido + Manifesto PWA para Salvar na Tela Inicial do Celular -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='372' cy='148' r='44' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
   <script>
     (function() {
       try {
@@ -23,9 +23,8 @@
           start_url: window.location.origin + window.location.pathname,
           scope: window.location.origin + window.location.pathname,
           display: "standalone",
-          background_color: "#f8fafc",
+          background_color: "#f1f5f9",
           theme_color: "#064e3b",
-          orientation: "portrait-primary",
           icons: [
             { src: svgIcon, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
             { src: svgIcon, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
@@ -48,7 +47,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <!-- React 18 (Produção Ultra-Rápida) -->
+  <!-- React 18 -->
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
 
@@ -67,8 +66,6 @@
       margin: 0;
       color: #0f172a;
     }
-    @keyframes spinSlow { to { transform: rotate(360deg); } }
-    .animate-spin-fast { animation: spinSlow 0.8s linear infinite; }
     @media print {
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       body * { visibility: hidden; }
@@ -81,23 +78,18 @@
 <body>
   <div id="root">
     <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Inter',sans-serif;color:#064e3b;background:#f1f5f9;padding:24px;text-align:center;">
-      <div style="width:56px;height:56px;border-radius:18px;background:#064e3b;color:#6ee7b7;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:14px;box-shadow:0 10px 25px rgba(6,78,59,0.2);">🌱</div>
+      <div style="width:56px;height:56px;border-radius:18px;background:#064e3b;color:#6ee7b7;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:14px;">🌱</div>
       <div style="font-size:20px;font-weight:800;margin-bottom:6px;">AgroReembolso Pro</div>
-      <div id="load-status" style="font-size:13px;color:#475569;">Carregando banco de dados seguro...</div>
+      <div style="font-size:13px;color:#475569;">Abrindo carteira de despesas...</div>
     </div>
   </div>
 
   <script>
-    window.addEventListener('error', function(e) {
-      var el = document.getElementById('load-status');
-      if (el) el.innerHTML = 'Aviso: ' + (e.message || 'recarregue a página');
-    });
-
     // =========================================================================
-    // BANCO DE DADOS INDEXEDDB (CAPACIDADE ILIMITADA PARA FOTOS - NUNCA PERDE DADOS)
+    // BANCO DE DADOS INDEXEDDB (ARMAZENAMENTO PERMANENTE ILIMITADO PARA FOTOS)
     // =========================================================================
     const AgroDB = {
-      dbName: 'AgroReembolsoProDB_v1',
+      dbName: 'AgroReembolsoLocalDB_v1',
       storeName: 'expenses',
       open() {
         return new Promise((resolve, reject) => {
@@ -122,12 +114,7 @@
             req.onsuccess = () => resolve(req.result || []);
             req.onerror = () => reject(req.error);
           });
-        } catch (e) {
-          try {
-            const fallback = localStorage.getItem('agro_reembolso_expenses_v3');
-            return fallback ? JSON.parse(fallback) : [];
-          } catch (_) { return []; }
-        }
+        } catch (e) { return []; }
       },
       async put(item) {
         try {
@@ -167,7 +154,7 @@
 
     (function() {
       const h = React.createElement;
-      const { useState, useEffect, useMemo, useRef, useCallback } = React;
+      const { useState, useEffect, useMemo, useRef } = React;
 
       function Icon({ name, className = "w-5 h-5", style = {} }) {
         const spanRef = useRef(null);
@@ -193,7 +180,7 @@
       const CITIES_MT = [
         'Sorriso - MT', 'Nova Ubiratã - MT', 'Tapurah - MT', 'Sinop - MT',
         'Marcelândia - MT', 'Vera - MT', 'Feliz Natal - MT', 'Santa Carmem - MT',
-        'Juara - MT', 'Ipiranga do Norte - MT', 'Itaúba - MT', 'Outros'
+        'Juara - MT', 'Ipiranga do Norte - MT', 'Itaúba - MT', 'Lucas do Rio Verde - MT', 'Outros'
       ];
 
       const MONTHS = [
@@ -212,13 +199,45 @@
         return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : isoDate;
       };
 
-      // Compressão inteligente: leitura nítida + armazenamento leve para nuvem e celular
-      const prepareReceiptImage = async (file, maxWidth = 760, quality = 0.65) => {
+      // Normaliza valor brasileiro ou americano para número preciso (ex: "1.250,80" -> 1250.80)
+      const parseMoneyValue = (raw) => {
+        if (typeof raw === 'number') return isNaN(raw) ? 0 : raw;
+        if (!raw) return 0;
+        let str = String(raw).replace(/R\$|\s/gi, '').trim();
+        if (str.includes(',') && str.includes('.')) {
+          if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
+            str = str.replace(/\./g, '').replace(',', '.');
+          } else {
+            str = str.replace(/,/g, '');
+          }
+        } else if (str.includes(',')) {
+          str = str.replace(',', '.');
+        }
+        const num = parseFloat(str);
+        return isNaN(num) ? 0 : Number(num.toFixed(2));
+      };
+
+      // Normaliza município de MT mesmo que venha escrito como "SORRISO/MT" ou "Sorriso"
+      const normalizeCityMT = (rawCity, customList = []) => {
+        if (!rawCity) return 'Sinop - MT';
+        const clean = String(rawCity).trim();
+        const all = [...CITIES_MT.filter(c => c !== 'Outros'), ...customList];
+        const exact = all.find(c => c.toLowerCase() === clean.toLowerCase());
+        if (exact) return exact;
+
+        const baseName = clean.split(/[-/]/)[0].trim().toLowerCase();
+        const partial = all.find(c => c.split(' - ')[0].trim().toLowerCase() === baseName);
+        if (partial) return partial;
+
+        return clean;
+      };
+
+      const prepareReceiptImage = async (file, maxWidth = 1024, quality = 0.78) => {
         let workingBlob = file;
         const fileNameLower = (file.name || '').toLowerCase();
         if ((fileNameLower.endsWith('.heic') || fileNameLower.endsWith('.heif') || file.type === 'image/heic') && window.heic2any) {
           try {
-            const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.7 });
+            const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.8 });
             workingBlob = Array.isArray(converted) ? converted[0] : converted;
           } catch (err) {}
         }
@@ -248,63 +267,86 @@
         });
       };
 
-      async function extractWithLocalOCR(base64DataUrl) {
+      // Leitor OCR Local de Reserva (quando não há chave Gemini ou cota gratuita acaba)
+      async function extractWithLocalOCR(base64DataUrl, customList = []) {
         if (!window.Tesseract) throw new Error('OCR indisponível');
         const res = await window.Tesseract.recognize(base64DataUrl, 'por');
         const upper = ((res && res.data && res.data.text) || '').toUpperCase();
 
         let amount = 0;
-        const moneyMatches = [...upper.matchAll(/(?:TOTAL|VALOR|R\$)\s*[:.]?\s*(\d{1,4}[.,]\d{2})/g)];
-        if (moneyMatches.length > 0) {
-          const nums = moneyMatches.map(m => parseFloat(m[1].replace(',', '.'))).filter(n => !isNaN(n) && n > 0);
-          if (nums.length > 0) amount = Math.max(...nums);
+        const totalLines = [...upper.matchAll(/(?:VALOR\s*A\s*PAGAR|TOTAL\s*GERAL|VALOR\s*TOTAL|TOTAL\s*R\$|TOTAL|VALOR)\s*[:.]?\s*R?\$?\s*(\d{1,3}(?:\.\d{3})*[.,]\d{2}|\d+[.,]\d{2})/g)];
+        if (totalLines.length > 0) {
+          const vals = totalLines.map(m => parseMoneyValue(m[1])).filter(n => n > 0 && n < 15000);
+          if (vals.length > 0) amount = vals[vals.length - 1];
         } else {
-          const anyMoney = [...upper.matchAll(/\b(\d{1,3}[.,]\d{2})\b/g)].map(m => parseFloat(m[1].replace(',', '.'))).filter(n => n >= 1 && n <= 3000);
+          const anyMoney = [...upper.matchAll(/R\$\s*(\d{1,3}(?:\.\d{3})*[.,]\d{2}|\d+[.,]\d{2})/g)]
+            .map(m => parseMoneyValue(m[1]))
+            .filter(n => n >= 1 && n <= 10000);
           if (anyMoney.length > 0) amount = Math.max(...anyMoney);
         }
 
         let date = new Date().toISOString().split('T')[0];
-        const dateMatch = upper.match(/(\d{2})\/(\d{2})\/(20\d{2})/);
+        const dateMatch = upper.match(/(\d{2})[/.-](\d{2})[/.-](20\d{2})/);
         if (dateMatch) date = dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1];
 
         let category = 'alimentacao';
         let description = 'Recibo / Nota Fiscal';
-        if (upper.includes('PEDAGIO') || upper.includes('CONCESSIONARIA') || upper.includes('INTERVIAS') || upper.includes('EIXOS') || upper.includes('VIA BRASIL')) {
+        if (upper.includes('PEDAGIO') || upper.includes('CONCESSIONARIA') || upper.includes('INTERVIAS') || upper.includes('EIXOS') || upper.includes('VIA BRASIL') || upper.includes('ROTA DO OESTE')) {
           category = 'pedagio'; description = 'Pedágio Rodoviário';
-        } else if (upper.includes('POSTO') || upper.includes('DIESEL') || upper.includes('GASOLINA') || upper.includes('ETANOL')) {
+        } else if (upper.includes('POSTO') || upper.includes('DIESEL') || upper.includes('GASOLINA') || upper.includes('ETANOL') || upper.includes('COMBUSTIVEL')) {
           category = 'combustivel'; description = 'Abastecimento / Posto';
-        } else if (upper.includes('HOTEL') || upper.includes('POUSADA')) {
+        } else if (upper.includes('HOTEL') || upper.includes('POUSADA') || upper.includes('HOSPEDAGEM')) {
           category = 'hotel'; description = 'Hotel / Hospedagem';
         } else if (upper.includes('LAVA') || upper.includes('DUCHA')) {
           category = 'lavagem'; description = 'Lavagem de Veículo';
+        } else if (upper.includes('CHURRASCARIA') || upper.includes('RESTAURANTE') || upper.includes('LANCHONETE')) {
+          category = 'alimentacao'; description = 'Restaurante / Refeição';
         }
 
         let city = 'Sinop - MT';
-        const foundCity = CITIES_MT.find(c => c !== 'Outros' && upper.includes(c.split(' - ')[0].toUpperCase()));
+        const allCities = [...CITIES_MT.filter(c => c !== 'Outros'), ...customList];
+        const foundCity = allCities.find(c => upper.includes(c.split(' - ')[0].toUpperCase()));
         if (foundCity) city = foundCity;
 
-        return { description, amount, date, category, city, notes: 'Leitura OCR' };
+        return { description, amount, date, category, city, notes: 'Leitura OCR Local' };
       }
 
-      async function analyzeReceiptSmart(base64DataUrl, customApiKey) {
+      // Motor Principal IA Gemini (Alta Precisão para Valor Total, Município e Categoria)
+      async function analyzeReceiptWithGemini(base64DataUrl, customApiKey, customList = []) {
         const apiKey = (customApiKey || '').trim();
-        if (!apiKey) return await extractWithLocalOCR(base64DataUrl);
+        if (!apiKey) {
+          return await extractWithLocalOCR(base64DataUrl, customList);
+        }
 
         const base64Clean = base64DataUrl.split(',')[1];
         const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
         const todayIso = new Date().toISOString().split('T')[0];
 
-        const prompt = 'Analise esta nota fiscal/recibo e retorne APENAS JSON válido: {"description":"Estabelecimento","amount":0.00,"date":"YYYY-MM-DD (se ilegível use ' + todayIso + ')","category":"combustivel|hotel|pedagio|alimentacao|acao_produtor|ferramenta|lavagem|manutencao","city":"Sorriso - MT|Nova Ubiratã - MT|Tapurah - MT|Sinop - MT|Marcelândia - MT|Vera - MT|Feliz Natal - MT|Santa Carmem - MT|Juara - MT|Ipiranga do Norte - MT|Itaúba - MT|Cidade - UF|Outros","notes":"Detalhe curto"}';
+        const prompt = `Você é um auditor contábil especialista em cupons fiscais, notas de pedágio, postos de combustível, hotéis e recibos manuscritos de Mato Grosso (Brasil).
+Leia cuidadosamente toda a imagem e extraia com EXATIDÃO:
+1. "description": Nome do estabelecimento/concessionária e resumo curto (ex: "Churrascaria Boi Gordo - Refeição", "Via Brasil - Pedágio", "Posto Ipiranga - Diesel").
+2. "amount": VALOR TOTAL FINAL PAGO (número decimal com ponto, ex: 18.00 ou 245.50). ATENÇÃO: NÃO confunda com CNPJ, número do cupom, quantidade de litros, valor recebido em dinheiro ou troco. Procure por "TOTAL GERAL", "VALOR TOTAL", "VALOR A PAGAR", "TOTAL R$" ou valor manuscrito no rodapé.
+3. "date": Data da nota no formato YYYY-MM-DD (converta DD/MM/AAAA para AAAA-MM-DD; se realmente não houver data legível, use "${todayIso}").
+4. "category": Escolha exatamente um ID: "combustivel", "hotel", "pedagio", "alimentacao", "acao_produtor", "ferramenta", "lavagem", "manutencao".
+5. "city": Município onde o estabelecimento/praça de pedágio está localizado (olhe o cabeçalho, endereço ou praça). Se for uma destas cidades, retorne o nome EXATO:
+"Sorriso - MT", "Nova Ubiratã - MT", "Tapurah - MT", "Sinop - MT", "Marcelândia - MT", "Vera - MT", "Feliz Natal - MT", "Santa Carmem - MT", "Juara - MT", "Ipiranga do Norte - MT", "Itaúba - MT", "Lucas do Rio Verde - MT".
+Se for outra cidade visível na nota, retorne "Nome da Cidade - UF". Apenas se não houver nenhum endereço ou cidade na nota, retorne "Sinop - MT".
+6. "notes": Detalhe curto (ex: placa, litros, CNPJ ou número do recibo).
+
+Retorne APENAS o objeto JSON válido.`;
 
         const payload = {
           contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType, data: base64Clean } }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.05 }
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.0
+          }
         };
 
         const models = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
         for (const modelName of models) {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 14000);
+          const timer = setTimeout(() => controller.abort(), 16000);
           try {
             const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent?key=' + encodeURIComponent(apiKey);
             const res = await fetch(url, {
@@ -314,36 +356,42 @@
               signal: controller.signal
             });
             clearTimeout(timer);
+
             if (!res.ok) {
-              if (res.status === 429) return await extractWithLocalOCR(base64DataUrl);
+              if (res.status === 429) {
+                return await extractWithLocalOCR(base64DataUrl, customList);
+              }
               continue;
             }
+
             const data = await res.json();
-            const rawText = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
             if (!rawText) continue;
 
             const cleanJson = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
             const parsed = JSON.parse(cleanJson);
             const validCat = CATEGORIES.some(c => c.id === parsed.category) ? parsed.category : 'alimentacao';
+            const finalAmount = parseMoneyValue(parsed.amount);
+            const finalCity = normalizeCityMT(parsed.city, customList);
 
             return {
-              description: parsed.description || 'Nota Fiscal Escaneada',
-              amount: Number(String(parsed.amount).replace(',', '.')) || 0,
+              description: (parsed.description || 'Nota Fiscal Escaneada').trim(),
+              amount: finalAmount,
               date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : todayIso,
               category: validCat,
-              city: parsed.city || 'Sinop - MT',
-              notes: parsed.notes || ''
+              city: finalCity,
+              notes: (parsed.notes || '').trim()
             };
           } catch (err) {
             clearTimeout(timer);
           }
         }
-        return await extractWithLocalOCR(base64DataUrl);
+
+        return await extractWithLocalOCR(base64DataUrl, customList);
       }
 
       function App() {
         const [expenses, setExpenses] = useState([]);
-        const [dbLoaded, setDbLoaded] = useState(false);
 
         const [customCities, setCustomCities] = useState(() => {
           try {
@@ -352,11 +400,23 @@
           } catch (e) { return []; }
         });
 
-        const [consultantInfo] = useState({
-          name: 'Eng. Agrônomo Consultor',
-          region: 'Regional Norte MT / BR-163',
-          vehicle: 'Caminhonete 4x4',
-          company: 'AgroConsultoria & Insumos S.A.'
+        const [consultantInfo, setConsultantInfo] = useState(() => {
+          try {
+            const saved = localStorage.getItem('agro_reembolso_profile_v1');
+            return saved ? JSON.parse(saved) : {
+              name: 'Eng. Agrônomo Consultor',
+              region: 'Regional Norte MT / BR-163',
+              vehicle: 'Caminhonete 4x4',
+              company: 'AgroConsultoria & Insumos S.A.'
+            };
+          } catch (e) {
+            return {
+              name: 'Eng. Agrônomo Consultor',
+              region: 'Regional Norte MT / BR-163',
+              vehicle: 'Caminhonete 4x4',
+              company: 'AgroConsultoria & Insumos S.A.'
+            };
+          }
         });
 
         const [geminiApiKey, setGeminiApiKey] = useState(() => {
@@ -364,32 +424,6 @@
         });
 
         const isMobileDevice = useMemo(() => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent), []);
-
-        // NOVO FLUXO: O CELULAR É A ORIGEM (GERA O CÓDIGO) -> NOTEBOOK SE CONECTA NELE!
-        const [syncRoomCode, setSyncRoomCode] = useState(() => {
-          try {
-            const params = new URLSearchParams(window.location.search);
-            const urlSync = params.get('sync');
-            if (urlSync) {
-              const clean = urlSync.trim().toUpperCase();
-              localStorage.setItem('agro_reembolso_sync_code_v2', clean);
-              return clean;
-            }
-            const saved = localStorage.getItem('agro_reembolso_sync_code_v2');
-            if (saved) return saved;
-            // Se estiver no CELULAR, gera automaticamente o código mestre da carteira
-            if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
-              const generated = 'AGRO-' + Math.floor(100000 + Math.random() * 900000);
-              localStorage.setItem('agro_reembolso_sync_code_v2', generated);
-              return generated;
-            }
-            return '';
-          } catch (e) { return ''; }
-        });
-
-        const [syncInputCode, setSyncInputCode] = useState('');
-        const [isSyncingNow, setIsSyncingNow] = useState(false);
-        const [lastSyncTime, setLastSyncTime] = useState('');
         const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
 
         const [selectedYear, setSelectedYear] = useState('2026');
@@ -427,15 +461,12 @@
         const galleryInputRef = useRef(null);
         const batchInputRef = useRef(null);
         const importBackupRef = useRef(null);
-        const expensesRef = useRef([]);
-        expensesRef.current = expenses;
 
         const showToast = (message, type = 'success') => {
           setToast({ message, type });
           setTimeout(() => setToast(null), 4000);
         };
 
-        // Captura evento de instalação PWA do Chrome Android ("Adicionar à tela inicial")
         useEffect(() => {
           const handler = (e) => {
             e.preventDefault();
@@ -455,172 +486,17 @@
           }
         };
 
-        // Carrega dados do IndexedDB ao abrir (nunca perde nada ao atualizar a página)
+        // Carrega notas salvas no IndexedDB (nunca apaga ao atualizar a página)
         useEffect(() => {
           (async () => {
             const stored = await AgroDB.getAll();
-            // Migra eventuais itens antigos do localStorage se existirem
-            try {
-              const oldLs = localStorage.getItem('agro_reembolso_expenses_v3');
-              if (oldLs) {
-                const parsedOld = JSON.parse(oldLs);
-                if (Array.isArray(parsedOld) && parsedOld.length > 0) {
-                  const map = new Map();
-                  stored.forEach(i => map.set(i.id, i));
-                  parsedOld.forEach(i => map.set(i.id, i));
-                  const merged = Array.from(map.values());
-                  await AgroDB.putMany(merged);
-                  localStorage.removeItem('agro_reembolso_expenses_v3');
-                  setExpenses(merged);
-                  setDbLoaded(true);
-                  return;
-                }
-              }
-            } catch (e) {}
             setExpenses(stored);
-            setDbLoaded(true);
           })();
         }, []);
 
-        // Lê parâmetros da URL (quando o notebook escaneia o QR Code do celular)
-        useEffect(() => {
-          try {
-            const params = new URLSearchParams(window.location.search);
-            const urlSync = params.get('sync');
-            const urlKey = params.get('key');
-            let changed = false;
-            if (urlSync) {
-              const cleanCode = urlSync.trim().toUpperCase();
-              setSyncRoomCode(cleanCode);
-              localStorage.setItem('agro_reembolso_sync_code_v2', cleanCode);
-              changed = true;
-            }
-            if (urlKey) {
-              const decodedKey = decodeURIComponent(urlKey).trim();
-              setGeminiApiKey(decodedKey);
-              localStorage.setItem('agro_reembolso_gemini_key_v1', decodedKey);
-              changed = true;
-            }
-            if (changed) {
-              window.history.replaceState({}, document.title, window.location.pathname);
-              setTimeout(() => showToast('Notebook conectado ao Celular! Puxando notas...'), 400);
-            }
-          } catch (err) {}
-        }, []);
-
         useEffect(() => { try { localStorage.setItem('agro_reembolso_custom_cities_v1', JSON.stringify(customCities)); } catch (e) {} }, [customCities]);
+        useEffect(() => { try { localStorage.setItem('agro_reembolso_profile_v1', JSON.stringify(consultantInfo)); } catch (e) {} }, [consultantInfo]);
         useEffect(() => { try { localStorage.setItem('agro_reembolso_gemini_key_v1', geminiApiKey); } catch (e) {} }, [geminiApiKey]);
-        useEffect(() => { try { localStorage.setItem('agro_reembolso_sync_code_v2', syncRoomCode); } catch (e) {} }, [syncRoomCode]);
-
-        // Função de Sincronização Bidirecional (Envia metadados + foto separada para nunca travar na rede)
-        const syncAllNow = useCallback(async (silent = false) => {
-          const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-          if (!cleanRoom) {
-            if (!silent) showToast('Digite o código do celular para conectar.', 'warning');
-            return;
-          }
-
-          setIsSyncingNow(true);
-          // Motor de Nuvem HTTPS Direto (kvdb.io / jsonstorage / fallback) - 100% funcional no GitHub Pages
-          const cloudBucket = 'agroreembolso_pro_mt_2026_v9';
-          const endpoint = 'https://kvdb.io/A9xK2mP8qR4tL7vN3wZ6yB/' + encodeURIComponent(cloudBucket + '_' + cleanRoom);
-
-          try {
-            // 1. Primeiro baixa o que já existe na nuvem para mesclar sem apagar nada
-            let remoteExpenses = [];
-            let remoteDeleted = [];
-            let remoteKey = '';
-            try {
-              const getRes = await fetch(endpoint, { method: 'GET', cache: 'no-store' });
-              if (getRes.ok) {
-                const remoteData = await getRes.json();
-                if (Array.isArray(remoteData.expenses)) remoteExpenses = remoteData.expenses;
-                if (Array.isArray(remoteData.deletedIds)) remoteDeleted = remoteData.deletedIds;
-                if (remoteData.geminiApiKey) remoteKey = remoteData.geminiApiKey;
-              }
-            } catch (e) {}
-
-            const deletedSet = new Set(JSON.parse(localStorage.getItem('agro_deleted_ids_v1') || '[]').concat(remoteDeleted));
-            localStorage.setItem('agro_deleted_ids_v1', JSON.stringify(Array.from(deletedSet)));
-
-            // 2. Mescla notas do celular + notas do notebook mantendo as imagens
-            const mergedMap = new Map();
-            remoteExpenses.forEach(item => {
-              if (item && item.id && !deletedSet.has(item.id)) mergedMap.set(item.id, item);
-            });
-            expensesRef.current.forEach(item => {
-              if (item && item.id && !deletedSet.has(item.id)) {
-                const existing = mergedMap.get(item.id);
-                mergedMap.set(item.id, Object.assign({}, existing || {}, item, {
-                  receiptImage: item.receiptImage || (existing && existing.receiptImage) || null
-                }));
-              }
-            });
-
-            const mergedList = Array.from(mergedMap.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-            await AgroDB.putMany(mergedList);
-            setExpenses(mergedList);
-
-            const finalKey = geminiApiKey || remoteKey;
-            if (finalKey && !geminiApiKey) setGeminiApiKey(finalKey);
-
-            // 3. Envia a carteira consolidada de volta para a nuvem HTTPS
-            await fetch(endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                updatedAt: new Date().toISOString(),
-                expenses: mergedList,
-                deletedIds: Array.from(deletedSet),
-                geminiApiKey: finalKey
-              })
-            });
-
-            const now = new Date();
-            setLastSyncTime(String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'));
-            if (!silent) showToast('Sincronizado com sucesso! (' + mergedList.length + ' notas na nuvem)');
-          } catch (err) {
-            if (!silent) showToast('Falha na rede ao sincronizar. Tente novamente em instantes.', 'error');
-          } finally {
-            setIsSyncingNow(false);
-          }
-        }, [syncRoomCode, geminiApiKey]);
-
-        // Sincroniza automaticamente ao abrir ou conectar o código
-        useEffect(() => {
-          if (!dbLoaded || !syncRoomCode) return;
-          syncAllNow(true);
-        }, [dbLoaded, syncRoomCode, syncAllNow]);
-
-        const pushSingleExpense = (item) => {
-          AgroDB.put(item);
-          setTimeout(() => syncAllNow(true), 200);
-        };
-
-        const removeSingleExpense = (id) => {
-          AgroDB.delete(id);
-          try {
-            const del = JSON.parse(localStorage.getItem('agro_deleted_ids_v1') || '[]');
-            if (!del.includes(id)) {
-              del.push(id);
-              localStorage.setItem('agro_deleted_ids_v1', JSON.stringify(del));
-            }
-          } catch (e) {}
-          setTimeout(() => syncAllNow(true), 200);
-        };
-
-        const shareSyncUrl = useMemo(() => {
-          const base = window.location.origin + window.location.pathname;
-          const params = new URLSearchParams();
-          if (syncRoomCode) params.set('sync', syncRoomCode);
-          if (geminiApiKey) params.set('key', geminiApiKey);
-          return base + '?' + params.toString();
-        }, [syncRoomCode, geminiApiKey]);
-
-        const qrCodeImageUrl = useMemo(() => {
-          if (!syncRoomCode) return '';
-          return 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(shareSyncUrl);
-        }, [shareSyncUrl, syncRoomCode]);
 
         const allCitiesList = useMemo(() => {
           const base = CITIES_MT.filter(c => c !== 'Outros');
@@ -722,13 +598,14 @@
           setIsScanning(true);
           setScanSuccess(false);
           try {
-            const imgBase64 = await prepareReceiptImage(file, 780, 0.68);
+            const imgBase64 = await prepareReceiptImage(file, 1024, 0.78);
             setFormData(prev => Object.assign({}, prev, { receiptImage: imgBase64 }));
-            const extracted = await analyzeReceiptSmart(imgBase64, geminiApiKey);
+            const extracted = await analyzeReceiptWithGemini(imgBase64, geminiApiKey, customCities);
+
             const matchedCity = allCitiesList.find(c => c.toLowerCase() === (extracted.city || '').toLowerCase());
             setFormData(prev => Object.assign({}, prev, {
               description: extracted.description,
-              amount: extracted.amount ? String(extracted.amount) : '',
+              amount: extracted.amount > 0 ? extracted.amount.toFixed(2) : '',
               date: extracted.date,
               category: extracted.category,
               city: matchedCity || 'Outros',
@@ -737,7 +614,7 @@
               receiptImage: imgBase64
             }));
             setScanSuccess(true);
-            showToast('Nota lida com sucesso! Confira e salve.');
+            showToast('Nota lida com sucesso! Confira valor e cidade antes de salvar.');
           } catch (err) {
             showToast('Foto anexada! Preencha os campos manualmente.', 'warning');
           } finally {
@@ -748,8 +625,8 @@
 
         const handleSaveExpense = (e) => {
           e.preventDefault();
-          const val = parseFloat(String(formData.amount).replace(',', '.'));
-          if (!formData.description.trim() || isNaN(val) || val <= 0) {
+          const val = parseMoneyValue(formData.amount);
+          if (!formData.description.trim() || val <= 0) {
             showToast('Informe a descrição e um valor maior que zero.', 'error');
             return;
           }
@@ -772,16 +649,16 @@
             receiptImage: formData.receiptImage
           };
           setExpenses(prev => [newItem, ...prev]);
-          pushSingleExpense(newItem);
+          AgroDB.put(newItem);
           setSelectedYear(newItem.date.substring(0, 4));
           setSelectedMonth(newItem.date.substring(5, 7));
           setIsAddModalOpen(false);
-          showToast('Despesa salva no celular e enviada para sincronização!');
+          showToast('Despesa salva com sucesso!');
         };
 
         const handleDeleteExpense = (id) => {
           setExpenses(prev => prev.filter(item => item.id !== id));
-          removeSingleExpense(id);
+          AgroDB.delete(id);
           setDeleteConfirmId(null);
           showToast('Lançamento excluído.');
         };
@@ -799,9 +676,14 @@
             await Promise.all(
               chunk.map(async (file, offset) => {
                 try {
-                  const readImg = await prepareReceiptImage(file, 760, 0.65);
-                  const storeImg = await prepareReceiptImage(file, 540, 0.56);
-                  const extracted = await analyzeReceiptSmart(readImg, geminiApiKey);
+                  const readImg = await prepareReceiptImage(file, 960, 0.74);
+                  const storeImg = await prepareReceiptImage(file, 640, 0.62);
+                  const extracted = await analyzeReceiptWithGemini(readImg, geminiApiKey, customCities);
+
+                  const finalCity = normalizeCityMT(extracted.city, customCities);
+                  if (finalCity && !allCitiesList.some(c => c.toLowerCase() === finalCity.toLowerCase()) && finalCity !== 'Outros') {
+                    setCustomCities(prev => Array.from(new Set([...prev, finalCity])));
+                  }
 
                   const newItem = {
                     id: 'batch-' + Date.now() + '-' + (i + offset) + '-' + Math.random().toString(36).slice(2, 6),
@@ -809,14 +691,14 @@
                     amount: Number(extracted.amount) || 0,
                     date: extracted.date || new Date().toISOString().split('T')[0],
                     category: extracted.category || 'pedagio',
-                    city: extracted.city || 'Sorriso - MT',
+                    city: finalCity || 'Sinop - MT',
                     paymentMethod: batchPaymentMethod,
                     notes: extracted.notes || '',
                     receiptImage: storeImg
                   };
 
                   setExpenses(prev => [newItem, ...prev]);
-                  pushSingleExpense(newItem);
+                  AgroDB.put(newItem);
                   successCount += 1;
                 } catch (err) {
                   failedNames.push(file.name);
@@ -834,7 +716,7 @@
           }
 
           setBatchStatus(prev => Object.assign({}, prev, { running: false }));
-          showToast('Lote salvo no banco seguro: ' + successCount + ' de ' + files.length + ' notas!');
+          showToast('Lote concluído: ' + successCount + ' de ' + files.length + ' notas salvas!');
           e.target.value = '';
         };
 
@@ -891,7 +773,7 @@
         };
 
         const handleExportBackupJSON = () => {
-          const payload = { version: 2, exportedAt: new Date().toISOString(), expenses, customCities, consultantInfo, geminiApiKey, syncRoomCode };
+          const payload = { version: 3, exportedAt: new Date().toISOString(), expenses, customCities, consultantInfo, geminiApiKey };
           const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
@@ -899,7 +781,7 @@
           a.download = 'Backup_AgroReembolso_' + new Date().toISOString().split('T')[0] + '.json';
           a.click();
           URL.revokeObjectURL(url);
-          showToast('Backup completo exportado!');
+          showToast('Arquivo de backup baixado! Envie para o notebook para importar.');
         };
 
         const handleImportBackupJSON = (e) => {
@@ -910,12 +792,18 @@
             try {
               const parsed = JSON.parse(ev.target.result);
               if (Array.isArray(parsed.expenses)) {
-                await AgroDB.putMany(parsed.expenses);
-                setExpenses(parsed.expenses);
-                parsed.expenses.forEach(item => pushSingleExpense(item));
+                const map = new Map();
+                expenses.forEach(i => map.set(i.id, i));
+                parsed.expenses.forEach(i => map.set(i.id, i));
+                const merged = Array.from(map.values());
+                await AgroDB.putMany(merged);
+                setExpenses(merged);
               }
-              if (parsed.geminiApiKey) setGeminiApiKey(parsed.geminiApiKey);
-              showToast('Backup importado com sucesso!');
+              if (Array.isArray(parsed.customCities)) {
+                setCustomCities(prev => Array.from(new Set([...prev, ...parsed.customCities])));
+              }
+              if (parsed.geminiApiKey && !geminiApiKey) setGeminiApiKey(parsed.geminiApiKey);
+              showToast('Backup importado com sucesso! Todas as notas foram carregadas.');
             } catch (err) {
               showToast('Arquivo de backup inválido.', 'error');
             }
@@ -931,53 +819,46 @@
               (toast.type === 'error' ? 'bg-red-600' : toast.type === 'warning' ? 'bg-amber-600' : 'bg-emerald-900 border border-emerald-500/40')
           }, h(Icon, { name: 'check-circle-2', className: 'w-4 h-4 text-emerald-300' }), h('span', null, toast.message)),
 
-          // CABEÇALHO MODERNO
+          // CABEÇALHO LIMPO E MODERNO
           h('header', { className: 'bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950 text-white shadow-xl sticky top-0 z-30 border-b border-emerald-800/60' },
             h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 py-3.5 space-y-3' },
               h('div', { className: 'flex items-center justify-between gap-2' },
                 h('div', { className: 'flex items-center gap-3' },
-                  h('div', { className: 'bg-emerald-400/15 border border-emerald-400/30 p-2.5 rounded-2xl shadow-inner' },
+                  h('div', { className: 'bg-emerald-400/15 border border-emerald-400/30 p-2.5 rounded-2xl' },
                     h(Icon, { name: 'sprout', className: 'w-6 h-6 sm:w-7 sm:h-7 text-emerald-300' })
                   ),
                   h('div', null,
-                    h('div', { className: 'flex items-center gap-2' },
-                      h('h1', { className: 'text-lg sm:text-2xl font-black tracking-tight' },
-                        'AgroReembolso ', h('span', { className: 'text-emerald-300' }, 'Pro')
-                      ),
-                      h('span', { className: 'hidden sm:inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/30' },
-                        isMobileDevice ? 'App Celular' : 'Painel Escritório'
-                      )
+                    h('h1', { className: 'text-lg sm:text-2xl font-black tracking-tight' },
+                      'AgroReembolso ', h('span', { className: 'text-emerald-300' }, 'Pro')
                     ),
                     h('p', { className: 'text-[11px] sm:text-xs text-emerald-200/80' },
-                      syncRoomCode ? 'Código Carteira: ' + syncRoomCode + (lastSyncTime ? ' • Sincronizado às ' + lastSyncTime : '') : 'Conecte ao código do seu celular'
+                      'Leitor IA de Notas • Roteiro Norte MT • Armazenamento Seguro'
                     )
                   )
                 ),
 
-                // BOTÃO SINCRONIZAR SEMPRE VISÍVEL NO TOPO
-                h('div', { className: 'flex items-center gap-1.5 sm:gap-2' },
+                h('div', { className: 'flex items-center gap-2' },
                   h('button', {
-                    onClick: () => syncAllNow(false),
-                    disabled: isSyncingNow,
-                    title: 'Sincronizar notas entre Celular e Notebook agora',
+                    onClick: handleExportBackupJSON,
+                    title: 'Exportar arquivo de backup para abrir no notebook',
                     className: 'flex items-center gap-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-100 font-bold px-3 py-2 rounded-xl text-xs transition-all cursor-pointer'
                   },
-                    h(Icon, { name: 'refresh-cw', className: 'w-3.5 h-3.5 text-emerald-300 ' + (isSyncingNow ? 'animate-spin-fast' : '') }),
-                    h('span', null, isSyncingNow ? 'Sincronizando...' : 'Sincronizar')
+                    h(Icon, { name: 'download', className: 'w-3.5 h-3.5 text-emerald-300' }),
+                    h('span', { className: 'hidden sm:inline' }, 'Exportar Backup')
                   ),
 
                   h('button', {
                     onClick: () => setIsSettingsModalOpen(true),
-                    title: 'Código de Sincronização, Instalar Ícone e Chave IA',
+                    title: 'Configurações, Chave IA e Importar Backup',
                     className: 'relative bg-white/10 hover:bg-white/20 border border-white/20 p-2 rounded-xl cursor-pointer'
                   },
                     h(Icon, { name: 'settings', className: 'w-4 h-4 text-emerald-200' }),
-                    h('span', { className: 'absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ' + (syncRoomCode ? 'bg-emerald-400' : 'bg-amber-400') })
+                    h('span', { className: 'absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ' + (geminiApiKey ? 'bg-emerald-400' : 'bg-amber-400') })
                   )
                 )
               ),
 
-              // BARRA DE PERÍODO E AÇÕES RÁPIDAS
+              // BARRA DE PERÍODO E AÇÕES
               h('div', { className: 'flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-800/60' },
                 h('div', { className: 'flex items-center gap-2' },
                   h('select', {
@@ -1021,13 +902,13 @@
           // CONTEÚDO PRINCIPAL
           h('main', { className: 'max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5' },
 
-            // BANNER DE INSTALAÇÃO NO CELULAR (ÍCONE NA TELA INICIAL)
+            // BANNER PARA INSTALAR ÍCONE NA TELA INICIAL DO CELULAR
             (isMobileDevice && deferredInstallPrompt) && h('section', { className: 'bg-emerald-900 text-white rounded-2xl p-4 shadow-md flex items-center justify-between gap-3 border border-emerald-600' },
               h('div', { className: 'flex items-center gap-3' },
                 h('div', { className: 'bg-emerald-400 text-emerald-950 p-2 rounded-xl font-black text-base' }, '🌱'),
                 h('div', null,
-                  h('div', { className: 'font-extrabold text-sm' }, 'Instalar Ícone na Tela Inicial'),
-                  h('div', { className: 'text-xs text-emerald-200' }, 'Acesse o AgroReembolso como um aplicativo direto na tela do celular')
+                  h('div', { className: 'font-extrabold text-sm' }, 'Salvar Ícone na Tela Inicial'),
+                  h('div', { className: 'text-xs text-emerald-200' }, 'Acesse o AgroReembolso como aplicativo direto na tela do celular')
                 )
               ),
               h('button', {
@@ -1036,39 +917,9 @@
               }, 'Instalar')
             ),
 
-            // PAINEL DE CONEXÃO NO NOTEBOOK (QUANDO NO ESCRITÓRIO)
-            (!isMobileDevice && !syncRoomCode) && h('section', { className: 'bg-white border-2 border-emerald-400 rounded-2xl p-5 shadow-md flex flex-col md:flex-row items-center justify-between gap-4' },
-              h('div', { className: 'space-y-1' },
-                h('div', { className: 'inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full' },
-                  h(Icon, { name: 'smartphone', className: 'w-3.5 h-3.5' }),
-                  h('span', null, 'Conectar Notebook às Notas do seu Celular')
-                ),
-                h('h2', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, 'Digite o Código da Carteira que aparece no topo do seu Celular'),
-                h('p', { className: 'text-xs text-slate-600' }, 'Abra o app no celular (no topo aparece "Código Carteira: AGRO-XXXXXX") e digite aqui uma única vez para baixar todas as notas e fotos.')
-              ),
-              h('div', { className: 'flex items-center gap-2 w-full md:w-auto' },
-                h('input', {
-                  type: 'text',
-                  placeholder: 'Ex: AGRO-123456',
-                  value: syncInputCode,
-                  onChange: e => setSyncInputCode(e.target.value.toUpperCase()),
-                  className: 'flex-1 md:w-48 px-4 py-2.5 rounded-xl border-2 border-emerald-300 text-sm font-black uppercase tracking-wider focus:outline-none focus:border-emerald-600'
-                }),
-                h('button', {
-                  onClick: () => {
-                    if (!syncInputCode.trim()) return;
-                    setSyncRoomCode(syncInputCode.trim().toUpperCase());
-                    setSyncInputCode('');
-                    showToast('Notebook pareado ao celular! Sincronizando notas...');
-                  },
-                  className: 'bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl shadow cursor-pointer shrink-0'
-                }, 'Conectar')
-              )
-            ),
-
-            // CARDS KPI MODERNOS
+            // CARDS KPI
             h('section', { className: 'grid grid-cols-1 md:grid-cols-3 gap-4' },
-              h('div', { className: 'bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-3xl p-6 shadow-lg relative overflow-hidden' },
+              h('div', { className: 'bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-3xl p-6 shadow-lg' },
                 h('div', { className: 'flex items-center justify-between' },
                   h('span', { className: 'text-[11px] font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full' }, 'A Receber de Volta (Reembolso)'),
                   h(Icon, { name: 'credit-card', className: 'w-5 h-5 text-emerald-200' })
@@ -1076,7 +927,7 @@
                 h('div', { className: 'text-3xl sm:text-4xl font-black tracking-tight my-3' }, formatCurrency(totals.pessoal)),
                 h('div', { className: 'text-xs text-emerald-100 flex items-center justify-between' },
                   h('span', null, 'Pago no ', h('strong', null, 'Cartão Pessoal'), ' (' + totals.pessoalCount + ' notas)'),
-                  h('span', { className: 'bg-emerald-950/40 px-2 py-0.5 rounded-md font-bold' }, '100% Salvo')
+                  h('span', { className: 'bg-emerald-950/40 px-2 py-0.5 rounded-md font-bold' }, 'Salvo')
                 )
               ),
 
@@ -1095,7 +946,7 @@
                   h(Icon, { name: 'trending-up', className: 'w-5 h-5 text-amber-600' })
                 ),
                 h('div', { className: 'text-3xl font-black text-slate-900 my-3' }, formatCurrency(totals.geral)),
-                h('div', { className: 'text-xs text-slate-500' }, totals.count + ' comprovantes salvos no banco seguro')
+                h('div', { className: 'text-xs text-slate-500' }, totals.count + ' comprovantes salvos neste aparelho')
               )
             ),
 
@@ -1141,12 +992,12 @@
               )
             ),
 
-            // LISTA DE NOTAS E COMPROVANTES
+            // LISTA DE COMPROVANTES
             h('section', { className: 'bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden' },
               h('div', { className: 'p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3' },
                 h('div', null,
                   h('h3', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, 'Comprovantes Lançados (' + filteredExpenses.length + ')'),
-                  h('p', { className: 'text-xs text-slate-500' }, 'Armazenamento permanente ativo • Todas as notas permanecem salvas ao atualizar')
+                  h('p', { className: 'text-xs text-slate-500' }, 'Armazenamento permanente ativo • Use "Exportar Backup" no topo para levar ao notebook')
                 ),
                 h('div', { className: 'flex flex-wrap items-center gap-2' },
                   h('select', {
@@ -1254,7 +1105,7 @@
                   h('input', { ref: cameraInputRef, type: 'file', accept: 'image/*', capture: 'environment', onChange: handleSingleFileChange, className: 'hidden' }),
                   h('input', { ref: galleryInputRef, type: 'file', accept: 'image/*,.heic,.heif', onChange: handleSingleFileChange, className: 'hidden' }),
                   isScanning
-                    ? h('div', { className: 'py-4 text-emerald-800 font-bold text-sm' }, 'Lendo nota fiscal...')
+                    ? h('div', { className: 'py-4 text-emerald-800 font-bold text-sm' }, 'Lendo valor, cidade e categoria...')
                     : h(React.Fragment, null,
                         formData.receiptImage && h('img', { src: formData.receiptImage, alt: 'Preview', className: 'max-h-36 mx-auto rounded-xl border border-emerald-300' }),
                         scanSuccess && h('div', { className: 'text-xs font-bold text-emerald-800 bg-emerald-200/70 inline-block px-3 py-1 rounded-full' }, '✓ Dados extraídos!'),
@@ -1361,7 +1212,7 @@
                 h('button', { onClick: () => !batchStatus.running && setIsBatchModalOpen(false), className: 'text-emerald-200 hover:text-white' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
               ),
               h('div', { className: 'p-5 space-y-4' },
-                h('p', { className: 'text-xs text-slate-600' }, 'Selecione até 150 fotos de pedágios, postos e restaurantes. Todas ficam gravadas no banco permanente e sincronizam com o notebook!'),
+                h('p', { className: 'text-xs text-slate-600' }, 'Selecione até 150 fotos de pedágios, postos e restaurantes. Todas ficam gravadas permanentemente no aparelho.'),
                 h('div', { className: 'grid grid-cols-2 gap-2' },
                   h('button', {
                     type: 'button', onClick: () => setBatchPaymentMethod('pessoal'),
@@ -1457,19 +1308,18 @@
             )
           ),
 
-          // MODAL 5: CONFIGURAÇÕES, CÓDIGO DO CELULAR & INSTALAÇÃO
+          // MODAL 5: CONFIGURAÇÕES, BACKUP & CHAVE IA
           isSettingsModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
             h('div', { className: 'bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden my-6' },
               h('div', { className: 'bg-slate-900 text-white px-5 py-4 flex items-center justify-between' },
-                h('span', { className: 'font-extrabold text-base' }, 'Sincronização, App & Chave IA'),
+                h('span', { className: 'font-extrabold text-base' }, 'Configurações, Backup & Chave IA'),
                 h('button', { onClick: () => setIsSettingsModalOpen(false), className: 'text-slate-400 hover:text-white' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
               ),
               h('div', { className: 'p-5 space-y-4 max-h-[82vh] overflow-y-auto' },
 
-                // INSTALAR ÍCONE NA TELA INICIAL DO CELULAR
                 isMobileDevice && h('div', { className: 'bg-emerald-950 text-white rounded-2xl p-4 space-y-2' },
                   h('div', { className: 'text-xs font-extrabold uppercase text-emerald-300' }, 'Salvar Ícone na Tela do Celular'),
-                  h('p', { className: 'text-xs text-emerald-100' }, 'Toque no botão abaixo (ou nos 3 pontinhos ⋮ do Chrome -> "Adicionar à tela inicial") para criar o ícone do AgroReembolso Pro junto com seus outros apps.'),
+                  h('p', { className: 'text-xs text-emerald-100' }, 'Toque no botão abaixo (ou nos 3 pontinhos ⋮ do Chrome -> "Adicionar à tela inicial") para salvar o ícone do app.'),
                   h('button', {
                     type: 'button',
                     onClick: handleInstallAppOnPhone,
@@ -1477,58 +1327,32 @@
                   }, 'Adicionar Ícone na Tela Inicial')
                 ),
 
-                // SINCRONIZAÇÃO CELULAR -> NOTEBOOK
-                h('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3' },
-                  h('div', { className: 'text-xs font-extrabold uppercase text-emerald-900' }, 'Sincronização Celular → Notebook'),
-                  isMobileDevice
-                    ? h('div', { className: 'bg-white border border-emerald-200 rounded-2xl p-3 text-center space-y-2' },
-                        h('div', { className: 'text-xs font-semibold text-slate-600' }, 'Código desta Carteira no Celular:'),
-                        h('div', { className: 'text-xl font-black tracking-widest text-emerald-800' }, syncRoomCode),
-                        qrCodeImageUrl && h('img', { src: qrCodeImageUrl, alt: 'QR Code', className: 'w-36 h-36 mx-auto rounded-xl border border-slate-200 p-1' }),
-                        h('p', { className: 'text-[11px] text-slate-500' }, 'No notebook, digite o código acima (ou abra o link) para puxar todas as notas deste celular.')
-                      )
-                    : h('div', { className: 'space-y-2' },
-                        h('div', { className: 'text-xs text-slate-700' }, 'Conectado ao código: ', h('strong', null, syncRoomCode || 'Nenhum')),
-                        h('div', { className: 'flex gap-2' },
-                          h('input', {
-                            type: 'text', placeholder: 'Código do celular (AGRO-XXXXXX)', value: syncInputCode,
-                            onChange: e => setSyncInputCode(e.target.value.toUpperCase()),
-                            className: 'flex-1 px-3 py-2 rounded-xl border border-emerald-300 text-xs font-bold uppercase bg-white'
-                          }),
-                          h('button', {
-                            type: 'button',
-                            onClick: () => {
-                              if (!syncInputCode.trim()) return;
-                              setSyncRoomCode(syncInputCode.trim().toUpperCase());
-                              setSyncInputCode('');
-                              showToast('Notebook conectado ao celular!');
-                            },
-                            className: 'bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer'
-                          }, 'Conectar')
-                        )
-                      ),
-                  h('div', { className: 'pt-2 border-t border-emerald-200 grid grid-cols-2 gap-2' },
-                    h('button', { type: 'button', onClick: handleExportBackupJSON, className: 'bg-white border border-emerald-300 text-emerald-900 text-xs font-bold py-2 rounded-xl cursor-pointer' }, 'Exportar Backup'),
-                    h('button', { type: 'button', onClick: () => importBackupRef.current && importBackupRef.current.click(), className: 'bg-white border border-emerald-300 text-emerald-900 text-xs font-bold py-2 rounded-xl cursor-pointer' }, 'Importar Backup'),
+                h('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2.5' },
+                  h('div', { className: 'text-xs font-extrabold uppercase text-emerald-900' }, 'Transferir Notas entre Celular e Notebook'),
+                  h('p', { className: 'text-xs text-slate-600' }, 'Exporte o arquivo de backup no celular e importe aqui no notebook quando quiser fechar o mês.'),
+                  h('div', { className: 'grid grid-cols-2 gap-2 pt-1' },
+                    h('button', { type: 'button', onClick: handleExportBackupJSON, className: 'bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl cursor-pointer' }, 'Exportar Backup'),
+                    h('button', { type: 'button', onClick: () => importBackupRef.current && importBackupRef.current.click(), className: 'bg-white border border-emerald-400 text-emerald-900 text-xs font-bold py-2.5 rounded-xl cursor-pointer' }, 'Importar Backup'),
                     h('input', { ref: importBackupRef, type: 'file', accept: '.json', onChange: handleImportBackupJSON, className: 'hidden' })
                   )
                 ),
 
                 h('div', null,
-                  h('label', { className: 'block text-xs font-bold text-slate-700 mb-1' }, 'Chave API Google Gemini (Opcional — OCR Local funciona sem chave)'),
+                  h('label', { className: 'block text-xs font-bold text-slate-700 mb-1' }, 'Chave API Google Gemini (Para Leitura IA de Alta Precisão)'),
                   h('input', {
-                    type: 'password', placeholder: 'Cole sua chave AIzaSy... ou AQ...', value: geminiApiKey,
+                    type: 'password', placeholder: 'Cole sua chave AIzaSy...', value: geminiApiKey,
                     onChange: e => setGeminiApiKey(e.target.value),
-                    className: 'w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono'
-                  })
+                    className: 'w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-mono'
+                  }),
+                  geminiApiKey && h('p', { className: 'text-[11px] text-emerald-700 font-bold mt-1' }, '✓ Chave IA ativa neste aparelho')
                 ),
 
                 h('div', { className: 'flex justify-end gap-2' },
                   h('button', {
                     type: 'button',
-                    onClick: () => { syncAllNow(false); setIsSettingsModalOpen(false); },
+                    onClick: () => { setIsSettingsModalOpen(false); showToast('Configurações salvas!'); },
                     className: 'px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-700 text-white cursor-pointer'
-                  }, 'Salvar e Sincronizar')
+                  }, 'Salvar e Fechar')
                 )
               )
             )
