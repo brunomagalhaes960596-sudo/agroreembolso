@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="theme-color" content="#064e3b" />
   <title>AgroReembolso Pro — Gestão de Despesas Agronômicas</title>
 
@@ -180,7 +183,6 @@
         return parts[2] + '/' + parts[1] + '/' + parts[0];
       };
 
-      // Compressão fiel ao original (1024px, qualidade 0.78)
       const compressReceiptImage = async (file, maxWidth = 1024, quality = 0.78) => {
         let workingBlob = file;
         const lowerName = (file.name || '').toLowerCase();
@@ -218,7 +220,7 @@
       };
 
       // =======================================================================
-      // MOTOR DE LEITURA DE NOTAS GEMINI ORIGINAL (EXATO DO APP.JSX QUE FUNCIONAVA)
+      // MOTOR DE LEITURA DE NOTAS GEMINI (COM FALLBACK AUTOMÁTICO DE MODELO)
       // =======================================================================
       async function analyzeReceiptWithGemini(base64DataUrl, customApiKey = "") {
         const apiKey = (customApiKey || "").trim();
@@ -226,7 +228,6 @@
           throw new Error("NO_API_KEY");
         }
 
-        const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent";
         const base64Clean = base64DataUrl.split(',')[1];
         const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
 
@@ -282,8 +283,11 @@ Extraia com precisão:
           }
         };
 
-        let delay = 1000;
-        for (let attempt = 0; attempt < 3; attempt++) {
+        const models = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+        let lastError = null;
+
+        for (let m = 0; m < models.length; m++) {
+          const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + models[m] + ":generateContent";
           try {
             const response = await fetch(apiUrl, {
               method: 'POST',
@@ -317,11 +321,10 @@ Extraia com precisão:
               notes: parsed.notes || ''
             };
           } catch (err) {
-            if (attempt === 2) throw err;
-            await new Promise(res => setTimeout(res, delay));
-            delay *= 2;
+            lastError = err;
           }
         }
+        throw lastError || new Error('Falha na leitura da IA');
       }
 
       // =======================================================================
@@ -404,7 +407,6 @@ Extraia com precisão:
         const batchInputRef = useRef(null);
         const importBackupRef = useRef(null);
 
-        // Carrega os dados do IndexedDB ao abrir (e migra caso existam dados antigos no localStorage)
         useEffect(() => {
           (async () => {
             const dbItems = await AgroStorage.getAll();
@@ -545,9 +547,6 @@ Extraia com precisão:
           return mName + ' / ' + (selectedYear === 'ALL' ? 'Todos os Anos' : selectedYear);
         }, [selectedMonth, selectedYear]);
 
-        // =====================================================================
-        // SCANNER DE NOTAS E FORMULÁRIO
-        // =====================================================================
         const handleOpenNewModal = (autoTriggerCamera = false) => {
           setEditingExpenseId(null);
           setFormData({
@@ -695,7 +694,6 @@ Extraia com precisão:
           showToast('Lançamento removido.');
         };
 
-        // Importação em lote de até 150 notas usando exatamente o mesmo motor Gemini
         const handleBatchFilesSelected = async (e) => {
           const files = Array.from(e.target.files || []).slice(0, 150);
           if (files.length === 0) return;
@@ -752,9 +750,6 @@ Extraia com precisão:
           e.target.value = '';
         };
 
-        // =====================================================================
-        // EXPORTAÇÕES (EXCEL CSV, DOSSIÊ HTML C/ FOTOS E BACKUP JSON)
-        // =====================================================================
         const handleExportCSV = () => {
           const monthLabel = selectedMonth === 'ALL'
             ? 'Ano-Completo'
@@ -897,12 +892,8 @@ Extraia com precisão:
           showToast(labels[next]);
         };
 
-        // =====================================================================
-        // RENDERIZAÇÃO DA INTERFACE ORIGINAL
-        // =====================================================================
         return h('div', { className: 'min-h-screen bg-slate-50 text-slate-800 font-sans pb-24 md:pb-12' },
 
-          // Toast
           toast && h('div', {
             className: 'fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all ' +
               (toast.type === 'error' ? 'bg-red-600 text-white border-red-700' : toast.type === 'warning' ? 'bg-amber-500 text-white border-amber-600' : 'bg-emerald-800 text-white border-emerald-700')
@@ -911,7 +902,6 @@ Extraia com precisão:
             h('span', null, toast.message)
           ),
 
-          // CABEÇALHO ORIGINAL
           h('header', { className: 'bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white shadow-lg sticky top-0 z-30' },
             h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4' },
               h('div', { className: 'flex flex-col md:flex-row md:items-center md:justify-between gap-4' },
@@ -925,8 +915,8 @@ Extraia com precisão:
                         h('h1', { className: 'text-xl sm:text-2xl font-bold tracking-tight text-white' },
                           'AgroReembolso ', h('span', { className: 'text-emerald-300 font-extrabold' }, 'Pro')
                         ),
-                        h('span', { className: 'hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30' },
-                          'Consultor de Campo'
+                        h('span', { className: 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/30' },
+                          'v4.0 Final'
                         )
                       ),
                       h('p', { className: 'text-xs sm:text-sm text-emerald-100/80' },
@@ -994,10 +984,8 @@ Extraia com precisão:
             )
           ),
 
-          // CONTEÚDO PRINCIPAL
           h('main', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6' },
 
-            // Alerta caso ainda não tenha colado a chave Gemini
             !geminiApiKey && h('div', { className: 'bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3' },
               h('div', { className: 'flex items-start gap-3' },
                 h(Icon, { name: 'key', className: 'w-5 h-5 text-amber-600 shrink-0 mt-0.5' }),
@@ -1012,7 +1000,6 @@ Extraia com precisão:
               }, 'Configurar Chave API')
             ),
 
-            // CARDS KPI
             h('section', { className: 'grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6' },
               h('div', { className: 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-6 shadow-md border border-emerald-500/40 relative overflow-hidden' },
                 h('div', { className: 'flex items-center justify-between mb-2' },
@@ -1056,7 +1043,6 @@ Extraia com precisão:
               )
             ),
 
-            // CATEGORIAS & ANO A ANO
             h('section', { className: 'grid grid-cols-1 lg:grid-cols-12 gap-6' },
               h('div', { className: 'lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200' },
                 h('h3', { className: 'text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2 mb-3' },
@@ -1113,7 +1099,6 @@ Extraia com precisão:
               )
             ),
 
-            // GASTOS POR CIDADE / ROTA
             h('section', { className: 'bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200' },
               h('div', { className: 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4' },
                 h('div', null,
@@ -1157,7 +1142,6 @@ Extraia com precisão:
                 : h('div', { className: 'text-center py-6 text-xs text-slate-400' }, 'Nenhuma cidade registrada no período selecionado.')
             ),
 
-            // LISTA DE DESPESAS
             h('section', { className: 'bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden' },
               h('div', { className: 'p-5 sm:p-6 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4' },
                 h('div', null,
@@ -1261,7 +1245,6 @@ Extraia com precisão:
             )
           ),
 
-          // BARRA FLUTUANTE MOBILE
           h('div', { className: 'md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-4 py-3 flex items-center justify-around z-30 shadow-lg gap-2' },
             h('button', {
               onClick: () => handleOpenNewModal(true),
@@ -1277,7 +1260,6 @@ Extraia com precisão:
             }, h(Icon, { name: 'plus', className: 'w-5 h-5' }))
           ),
 
-          // MODAL 1: SCANNER DE NOTAS (IA) & NOVO / EDITAR LANÇAMENTO
           isAddModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
             h('div', { className: 'bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8' },
               h('div', { className: 'bg-emerald-900 text-white px-6 py-4 flex items-center justify-between' },
@@ -1437,7 +1419,6 @@ Extraia com precisão:
             )
           ),
 
-          // MODAL LOTE (ATÉ 150 NOTAS)
           isBatchModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4' },
             h('div', { className: 'bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden' },
               h('div', { className: 'bg-emerald-950 text-white px-6 py-4 flex items-center justify-between' },
@@ -1470,7 +1451,6 @@ Extraia com precisão:
             )
           ),
 
-          // MODAL 2: FECHAMENTO DE MÊS
           isClosingModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
             h('div', { id: 'printable-report-area', className: 'bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6' },
               h('div', { className: 'no-print bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3' },
@@ -1543,7 +1523,6 @@ Extraia com precisão:
             )
           ),
 
-          // MODAL 3: VISUALIZADOR DE COMPROVANTE
           previewReceipt && h('div', { onClick: () => setPreviewReceipt(null), className: 'fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4' },
             h('div', { onClick: e => e.stopPropagation(), className: 'bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl' },
               h('div', { className: 'px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between' },
@@ -1559,7 +1538,6 @@ Extraia com precisão:
             )
           ),
 
-          // MODAL 4: CONFIGURAÇÕES (CHAVE API GEMINI + BACKUP PARA NOTEBOOK)
           isSettingsModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4' },
             h('div', { className: 'bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden' },
               h('div', { className: 'bg-slate-900 text-white px-6 py-4 flex items-center justify-between' },
