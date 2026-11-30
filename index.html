@@ -36,23 +36,23 @@
           if (saved) return saved;
           if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
             const generated = `AGRO-${Math.floor(100000 + Math.random() * 900000)}`;
-            localStorage.setItem('agro_reembolso_sync_code_v1', generated);
-            return generated;
-          }
-          return '';
-        } catch {
-          return '';
-        }
-      });
-      const [syncInputCode, setSyncInputCode] = useState('');
-      const [cloudConnected, setCloudConnected] = useState(false);
-
-      // Leitura automática dos parâmetros ?sync=...&key=... quando o usuário aponta a câmera do celular para o QR Code do notebook
+      // Leitura automática dos parâmetros ?sync=...&key=... e abertura direta no Google Chrome no Android
       useEffect(() => {
         try {
+          const ua = navigator.userAgent || '';
+          const isAndroid = /Android/i.test(ua);
+          const isSamsungBrowser = /SamsungBrowser/i.test(ua);
           const params = new URLSearchParams(window.location.search);
           const urlSync = params.get('sync');
           const urlKey = params.get('key');
+
+          // Se abriu pelo QR Code no navegador Samsung Internet, força abrir direto no Google Chrome com os mesmos parâmetros
+          if (isAndroid && isSamsungBrowser && (urlSync || urlKey)) {
+            const fullUrl = window.location.href.replace(/^https?:\/\//, '');
+            window.location.href = `intent://${fullUrl}#Intent;scheme=https;package=com.android.chrome;end`;
+            return;
+          }
+
           let changed = false;
 
           if (urlSync) {
@@ -70,7 +70,7 @@
           if (changed) {
             window.history.replaceState({}, document.title, window.location.pathname);
             setTimeout(() => {
-              showToast('Celular conectado ao Notebook e IA ativada automaticamente!');
+              showToast('Celular conectado no Google Chrome e IA ativada!');
             }, 400);
           }
         } catch (err) {
