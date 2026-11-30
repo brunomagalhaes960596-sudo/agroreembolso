@@ -11,7 +11,7 @@
 
   <!-- Ícone SVG Embutido + Manifesto PWA para Salvar na Tela Inicial do Celular -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='372' cy='148' r='44' fill='%23fbbf24'/%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='372' cy='148' r='44' fill='%23fbbf24'/%3E%3C/svg%3E" />
   <script>
     (function() {
       try {
@@ -199,7 +199,6 @@
         return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : isoDate;
       };
 
-      // Normaliza valor brasileiro ou americano para número preciso (ex: "1.250,80" -> 1250.80)
       const parseMoneyValue = (raw) => {
         if (typeof raw === 'number') return isNaN(raw) ? 0 : raw;
         if (!raw) return 0;
@@ -217,7 +216,6 @@
         return isNaN(num) ? 0 : Number(num.toFixed(2));
       };
 
-      // Normaliza município de MT mesmo que venha escrito como "SORRISO/MT" ou "Sorriso"
       const normalizeCityMT = (rawCity, customList = []) => {
         if (!rawCity) return 'Sinop - MT';
         const clean = String(rawCity).trim();
@@ -232,12 +230,12 @@
         return clean;
       };
 
-      const prepareReceiptImage = async (file, maxWidth = 1024, quality = 0.78) => {
+      const prepareReceiptImage = async (file, maxWidth = 1024, quality = 0.80) => {
         let workingBlob = file;
         const fileNameLower = (file.name || '').toLowerCase();
         if ((fileNameLower.endsWith('.heic') || fileNameLower.endsWith('.heif') || file.type === 'image/heic') && window.heic2any) {
           try {
-            const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.8 });
+            const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.82 });
             workingBlob = Array.isArray(converted) ? converted[0] : converted;
           } catch (err) {}
         }
@@ -267,22 +265,40 @@
         });
       };
 
-      // Leitor OCR Local de Reserva (quando não há chave Gemini ou cota gratuita acaba)
+      // Leitor OCR Local de Reserva (linha por linha, sem misturar números de impostos)
       async function extractWithLocalOCR(base64DataUrl, customList = []) {
         if (!window.Tesseract) throw new Error('OCR indisponível');
         const res = await window.Tesseract.recognize(base64DataUrl, 'por');
-        const upper = ((res && res.data && res.data.text) || '').toUpperCase();
+        const rawText = (res && res.data && res.data.text) || '';
+        const upper = rawText.toUpperCase();
+        const lines = upper.split('\n').map(l => l.trim()).filter(Boolean);
 
         let amount = 0;
-        const totalLines = [...upper.matchAll(/(?:VALOR\s*A\s*PAGAR|TOTAL\s*GERAL|VALOR\s*TOTAL|TOTAL\s*R\$|TOTAL|VALOR)\s*[:.]?\s*R?\$?\s*(\d{1,3}(?:\.\d{3})*[.,]\d{2}|\d+[.,]\d{2})/g)];
-        if (totalLines.length > 0) {
-          const vals = totalLines.map(m => parseMoneyValue(m[1])).filter(n => n > 0 && n < 15000);
-          if (vals.length > 0) amount = vals[vals.length - 1];
-        } else {
-          const anyMoney = [...upper.matchAll(/R\$\s*(\d{1,3}(?:\.\d{3})*[.,]\d{2}|\d+[.,]\d{2})/g)]
-            .map(m => parseMoneyValue(m[1]))
-            .filter(n => n >= 1 && n <= 10000);
-          if (anyMoney.length > 0) amount = Math.max(...anyMoney);
+        for (const line of lines) {
+          if (line.includes('BASE DE CALCULO') || line.includes('IMPOSTO') || line.includes('ISS') || line.includes('CBS') || line.includes('IBS') || line.includes('ALIQUOTA')) {
+            continue;
+          }
+          const m = line.match(/(?:VALOR\s*A\s*PAGAR|TOTAL\s*GERAL|VALOR\s*TOTAL|TOTAL|VALOR)\s*[:.]?\s*R?\$?\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/);
+          if (m) {
+            const v = parseMoneyValue(m[1]);
+            if (v > 0 && v < 15000) {
+              amount = v;
+              break;
+            }
+          }
+        }
+        if (amount === 0) {
+          for (const line of lines) {
+            if (line.includes('BASE DE CALCULO') || line.includes('ISS') || line.includes('CBS') || line.includes('IBS')) continue;
+            const m = line.match(/R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/);
+            if (m) {
+              const v = parseMoneyValue(m[1]);
+              if (v >= 1 && v <= 10000) {
+                amount = v;
+                break;
+              }
+            }
+          }
         }
 
         let date = new Date().toISOString().split('T')[0];
@@ -291,7 +307,7 @@
 
         let category = 'alimentacao';
         let description = 'Recibo / Nota Fiscal';
-        if (upper.includes('PEDAGIO') || upper.includes('CONCESSIONARIA') || upper.includes('INTERVIAS') || upper.includes('EIXOS') || upper.includes('VIA BRASIL') || upper.includes('ROTA DO OESTE')) {
+        if (upper.includes('PEDAGIO') || upper.includes('CONCESSIONARIA') || upper.includes('INTERVIAS') || upper.includes('EIXOS') || upper.includes('VIA BRASIL') || upper.includes('PASSAGEM VEICULAR')) {
           category = 'pedagio'; description = 'Pedágio Rodoviário';
         } else if (upper.includes('POSTO') || upper.includes('DIESEL') || upper.includes('GASOLINA') || upper.includes('ETANOL') || upper.includes('COMBUSTIVEL')) {
           category = 'combustivel'; description = 'Abastecimento / Posto';
@@ -308,10 +324,10 @@
         const foundCity = allCities.find(c => upper.includes(c.split(' - ')[0].toUpperCase()));
         if (foundCity) city = foundCity;
 
-        return { description, amount, date, category, city, notes: 'Leitura OCR Local' };
+        return { description, amount, date, category, city, notes: 'Leitura OCR Local (configure a Chave Gemini na engrenagem para IA máxima)', source: 'ocr' };
       }
 
-      // Motor Principal IA Gemini (Alta Precisão para Valor Total, Município e Categoria)
+      // Motor Principal IA Gemini (Modelos oficiais ativos + extração exata)
       async function analyzeReceiptWithGemini(base64DataUrl, customApiKey, customList = []) {
         const apiKey = (customApiKey || '').trim();
         if (!apiKey) {
@@ -322,16 +338,16 @@
         const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
         const todayIso = new Date().toISOString().split('T')[0];
 
-        const prompt = `Você é um auditor contábil especialista em cupons fiscais, notas de pedágio, postos de combustível, hotéis e recibos manuscritos de Mato Grosso (Brasil).
+        const prompt = `Você é um auditor contábil especialista em notas fiscais, cupons fiscais, recibos de pedágio (ex: Intervias, Via Brasil, Rota do Oeste), postos de combustível, hotéis e restaurantes de Mato Grosso (Brasil).
 Leia cuidadosamente toda a imagem e extraia com EXATIDÃO:
-1. "description": Nome do estabelecimento/concessionária e resumo curto (ex: "Churrascaria Boi Gordo - Refeição", "Via Brasil - Pedágio", "Posto Ipiranga - Diesel").
-2. "amount": VALOR TOTAL FINAL PAGO (número decimal com ponto, ex: 18.00 ou 245.50). ATENÇÃO: NÃO confunda com CNPJ, número do cupom, quantidade de litros, valor recebido em dinheiro ou troco. Procure por "TOTAL GERAL", "VALOR TOTAL", "VALOR A PAGAR", "TOTAL R$" ou valor manuscrito no rodapé.
-3. "date": Data da nota no formato YYYY-MM-DD (converta DD/MM/AAAA para AAAA-MM-DD; se realmente não houver data legível, use "${todayIso}").
+1. "description": Nome do estabelecimento/concessionária e resumo curto (ex: "Intervias - Pedágio", "Churrascaria Boi Gordo - Refeição", "Posto Ipiranga - Diesel").
+2. "amount": VALOR TOTAL PAGO (número decimal com ponto, ex: 14.00 ou 245.50). ATENÇÃO: Em recibos de pedágio, pegue o campo "Valor: R$ XX,XX" (NÃO pegue "Base de cálculo CBS e IBS" nem os impostos ISS/CBS/IBS abaixo). Em cupons fiscais, pegue "VALOR TOTAL" / "VALOR A PAGAR" (nunca CNPJ, número do cupom ou troco).
+3. "date": Data da nota no formato YYYY-MM-DD (converta DD/MM/AAAA para AAAA-MM-DD; se não houver data legível, use "${todayIso}").
 4. "category": Escolha exatamente um ID: "combustivel", "hotel", "pedagio", "alimentacao", "acao_produtor", "ferramenta", "lavagem", "manutencao".
-5. "city": Município onde o estabelecimento/praça de pedágio está localizado (olhe o cabeçalho, endereço ou praça). Se for uma destas cidades, retorne o nome EXATO:
+5. "city": Município onde a nota/praça de pedágio está localizada (ex: se aparecer "Praça: Sorriso-Nova Ubiratã", retorne "Sorriso - MT"). Se corresponder a uma destas cidades, retorne o nome EXATO:
 "Sorriso - MT", "Nova Ubiratã - MT", "Tapurah - MT", "Sinop - MT", "Marcelândia - MT", "Vera - MT", "Feliz Natal - MT", "Santa Carmem - MT", "Juara - MT", "Ipiranga do Norte - MT", "Itaúba - MT", "Lucas do Rio Verde - MT".
-Se for outra cidade visível na nota, retorne "Nome da Cidade - UF". Apenas se não houver nenhum endereço ou cidade na nota, retorne "Sinop - MT".
-6. "notes": Detalhe curto (ex: placa, litros, CNPJ ou número do recibo).
+Se for outra cidade visível na nota, retorne "Nome da Cidade - UF".
+6. "notes": Detalhe curto (ex: praça, placa, litros ou CNPJ).
 
 Retorne APENAS o objeto JSON válido.`;
 
@@ -343,10 +359,10 @@ Retorne APENAS o objeto JSON válido.`;
           }
         };
 
-        const models = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
+        const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
         for (const modelName of models) {
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 16000);
+          const timer = setTimeout(() => controller.abort(), 18000);
           try {
             const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent?key=' + encodeURIComponent(apiKey);
             const res = await fetch(url, {
@@ -358,9 +374,6 @@ Retorne APENAS o objeto JSON válido.`;
             clearTimeout(timer);
 
             if (!res.ok) {
-              if (res.status === 429) {
-                return await extractWithLocalOCR(base64DataUrl, customList);
-              }
               continue;
             }
 
@@ -380,7 +393,8 @@ Retorne APENAS o objeto JSON válido.`;
               date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : todayIso,
               category: validCat,
               city: finalCity,
-              notes: (parsed.notes || '').trim()
+              notes: (parsed.notes || '').trim(),
+              source: 'gemini'
             };
           } catch (err) {
             clearTimeout(timer);
@@ -433,6 +447,7 @@ Retorne APENAS o objeto JSON válido.`;
         const [cityFilter, setCityFilter] = useState('ALL');
 
         const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+        const [editingExpenseId, setEditingExpenseId] = useState(null);
         const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
         const [isClosingModalOpen, setIsClosingModalOpen] = useState(false);
         const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
@@ -486,7 +501,6 @@ Retorne APENAS o objeto JSON válido.`;
           }
         };
 
-        // Carrega notas salvas no IndexedDB (nunca apaga ao atualizar a página)
         useEffect(() => {
           (async () => {
             const stored = await AgroDB.getAll();
@@ -576,6 +590,7 @@ Retorne APENAS o objeto JSON válido.`;
         }, [selectedMonth, selectedYear]);
 
         const handleOpenNewModal = (autoCamera = false) => {
+          setEditingExpenseId(null);
           setFormData({
             description: '',
             amount: '',
@@ -592,13 +607,31 @@ Retorne APENAS o objeto JSON válido.`;
           if (autoCamera) setTimeout(() => { if (cameraInputRef.current) cameraInputRef.current.click(); }, 250);
         };
 
+        const handleOpenEditModal = (exp) => {
+          setEditingExpenseId(exp.id);
+          const matchedCity = allCitiesList.find(c => c.toLowerCase() === (exp.city || '').toLowerCase());
+          setFormData({
+            description: exp.description || '',
+            amount: exp.amount ? Number(exp.amount).toFixed(2) : '',
+            date: exp.date || new Date().toISOString().split('T')[0],
+            category: exp.category || 'pedagio',
+            city: matchedCity || 'Outros',
+            customCityInput: !matchedCity && exp.city && exp.city !== 'Outros' ? exp.city : '',
+            paymentMethod: exp.paymentMethod || 'pessoal',
+            notes: exp.notes || '',
+            receiptImage: exp.receiptImage || null
+          });
+          setScanSuccess(false);
+          setIsAddModalOpen(true);
+        };
+
         const handleSingleFileChange = async (e) => {
           const file = e.target.files && e.target.files[0];
           if (!file) return;
           setIsScanning(true);
           setScanSuccess(false);
           try {
-            const imgBase64 = await prepareReceiptImage(file, 1024, 0.78);
+            const imgBase64 = await prepareReceiptImage(file, 1024, 0.80);
             setFormData(prev => Object.assign({}, prev, { receiptImage: imgBase64 }));
             const extracted = await analyzeReceiptWithGemini(imgBase64, geminiApiKey, customCities);
 
@@ -614,7 +647,11 @@ Retorne APENAS o objeto JSON válido.`;
               receiptImage: imgBase64
             }));
             setScanSuccess(true);
-            showToast('Nota lida com sucesso! Confira valor e cidade antes de salvar.');
+            if (extracted.source === 'gemini') {
+              showToast('Nota lida com IA Gemini! Confira valor e cidade.');
+            } else {
+              showToast('Lido pelo OCR local. Confira o valor ou cole sua Chave Gemini na engrenagem!', 'warning');
+            }
           } catch (err) {
             showToast('Foto anexada! Preencha os campos manualmente.', 'warning');
           } finally {
@@ -637,6 +674,27 @@ Retorne APENAS o objeto JSON válido.`;
               setCustomCities(prev => [...prev, finalCity]);
             }
           }
+
+          if (editingExpenseId) {
+            const updatedItem = {
+              id: editingExpenseId,
+              description: formData.description.trim(),
+              amount: val,
+              date: formData.date,
+              category: formData.category,
+              city: finalCity,
+              paymentMethod: formData.paymentMethod,
+              notes: formData.notes.trim(),
+              receiptImage: formData.receiptImage
+            };
+            setExpenses(prev => prev.map(item => item.id === editingExpenseId ? updatedItem : item));
+            AgroDB.put(updatedItem);
+            setIsAddModalOpen(false);
+            setEditingExpenseId(null);
+            showToast('Lançamento atualizado!');
+            return;
+          }
+
           const newItem = {
             id: 'exp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
             description: formData.description.trim(),
@@ -676,8 +734,8 @@ Retorne APENAS o objeto JSON válido.`;
             await Promise.all(
               chunk.map(async (file, offset) => {
                 try {
-                  const readImg = await prepareReceiptImage(file, 960, 0.74);
-                  const storeImg = await prepareReceiptImage(file, 640, 0.62);
+                  const readImg = await prepareReceiptImage(file, 960, 0.76);
+                  const storeImg = await prepareReceiptImage(file, 640, 0.64);
                   const extracted = await analyzeReceiptWithGemini(readImg, geminiApiKey, customCities);
 
                   const finalCity = normalizeCityMT(extracted.city, customCities);
@@ -832,7 +890,7 @@ Retorne APENAS o objeto JSON válido.`;
                       'AgroReembolso ', h('span', { className: 'text-emerald-300' }, 'Pro')
                     ),
                     h('p', { className: 'text-[11px] sm:text-xs text-emerald-200/80' },
-                      'Leitor IA de Notas • Roteiro Norte MT • Armazenamento Seguro'
+                      geminiApiKey ? 'IA Gemini Ativa • Roteiro Norte MT' : 'Toque na engrenagem ⚙️ para ativar a IA Gemini'
                     )
                   )
                 ),
@@ -997,7 +1055,7 @@ Retorne APENAS o objeto JSON válido.`;
               h('div', { className: 'p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3' },
                 h('div', null,
                   h('h3', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, 'Comprovantes Lançados (' + filteredExpenses.length + ')'),
-                  h('p', { className: 'text-xs text-slate-500' }, 'Armazenamento permanente ativo • Use "Exportar Backup" no topo para levar ao notebook')
+                  h('p', { className: 'text-xs text-slate-500' }, 'Toque no lápis ✏️ para editar valor/cidade ou no olho 👁️ para ver a foto')
                 ),
                 h('div', { className: 'flex flex-wrap items-center gap-2' },
                   h('select', {
@@ -1058,8 +1116,14 @@ Retorne APENAS o objeto JSON válido.`;
                           h('div', { className: 'flex items-center gap-1.5' },
                             exp.receiptImage && h('button', {
                               onClick: () => setPreviewReceipt(exp),
+                              title: 'Ver foto da nota',
                               className: 'p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer'
                             }, h(Icon, { name: 'eye', className: 'w-4 h-4' })),
+                            h('button', {
+                              onClick: () => handleOpenEditModal(exp),
+                              title: 'Editar valor, cidade ou data',
+                              className: 'p-2 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 cursor-pointer'
+                            }, h(Icon, { name: 'pencil', className: 'w-4 h-4' })),
                             deleteConfirmId === exp.id
                               ? h('div', { className: 'flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-xl px-2.5 py-1' },
                                   h('button', { onClick: () => handleDeleteExpense(exp.id), className: 'text-xs font-bold text-red-600' }, 'Sim'),
@@ -1067,6 +1131,7 @@ Retorne APENAS o objeto JSON válido.`;
                                 )
                               : h('button', {
                                   onClick: () => setDeleteConfirmId(exp.id),
+                                  title: 'Excluir',
                                   className: 'p-2 rounded-xl text-slate-400 hover:text-red-600 cursor-pointer'
                                 }, h(Icon, { name: 'trash-2', className: 'w-4 h-4' }))
                           )
@@ -1093,12 +1158,12 @@ Retorne APENAS o objeto JSON válido.`;
             }, h(Icon, { name: 'plus', className: 'w-5 h-5' }))
           ),
 
-          // MODAL 1: 1 NOTA
+          // MODAL 1: 1 NOTA / EDITAR NOTA
           isAddModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
             h('div', { className: 'bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden my-6' },
               h('div', { className: 'bg-emerald-950 text-white px-5 py-4 flex items-center justify-between' },
-                h('span', { className: 'font-extrabold text-base' }, 'Escanear Nota ou Lançar Despesa'),
-                h('button', { onClick: () => setIsAddModalOpen(false), className: 'text-emerald-200 hover:text-white' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
+                h('span', { className: 'font-extrabold text-base' }, editingExpenseId ? 'Editar Lançamento' : 'Escanear Nota ou Lançar Despesa'),
+                h('button', { onClick: () => { setIsAddModalOpen(false); setEditingExpenseId(null); }, className: 'text-emerald-200 hover:text-white' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
               ),
               h('form', { onSubmit: handleSaveExpense, className: 'p-5 space-y-4 max-h-[82vh] overflow-y-auto' },
                 h('div', { className: 'bg-emerald-50/80 border-2 border-dashed border-emerald-300 rounded-2xl p-4 text-center space-y-3' },
@@ -1197,8 +1262,8 @@ Retorne APENAS o objeto JSON válido.`;
                 ),
 
                 h('div', { className: 'flex justify-end gap-2 pt-2 border-t border-slate-100' },
-                  h('button', { type: 'button', onClick: () => setIsAddModalOpen(false), className: 'px-4 py-2 rounded-xl text-xs font-bold text-slate-600' }, 'Cancelar'),
-                  h('button', { type: 'submit', className: 'px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow cursor-pointer' }, 'Salvar Nota')
+                  h('button', { type: 'button', onClick: () => { setIsAddModalOpen(false); setEditingExpenseId(null); }, className: 'px-4 py-2 rounded-xl text-xs font-bold text-slate-600' }, 'Cancelar'),
+                  h('button', { type: 'submit', className: 'px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow cursor-pointer' }, editingExpenseId ? 'Salvar Alterações' : 'Salvar Nota')
                 )
               )
             )
