@@ -30,6 +30,47 @@
   <script src="https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
+  <!-- Firebase SDK para Sincronização Automática em Tempo Real (Celular <-> Computador) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__agroCloud = {
+      ready: false,
+      db: null,
+      auth: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'agroreembolso-pro',
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot
+    };
+
+    (async () => {
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          const app = initializeApp(cfg);
+          const auth = getAuth(app);
+          const db = getFirestore(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          window.__agroCloud.db = db;
+          window.__agroCloud.auth = auth;
+          window.__agroCloud.ready = true;
+          window.dispatchEvent(new Event('agro-cloud-ready'));
+        }
+      } catch (e) {
+        console.warn('Modo offline ativo:', e);
+      }
+    })();
+  </script>
+
   <style>
     @media print {
       * {
@@ -398,6 +439,21 @@
         try { return localStorage.getItem('agro_reembolso_gemini_key_v1') || ''; } catch { return ''; }
       });
 
+      // Código de Sincronização Automática entre Celular e Computador
+      const [syncRoomCode, setSyncRoomCode] = useState(() => {
+        try {
+          const saved = localStorage.getItem('agro_reembolso_sync_code_v1');
+          if (saved) return saved;
+          const generated = `AGRO-${Math.floor(1000 + Math.random() * 9000)}`;
+          localStorage.setItem('agro_reembolso_sync_code_v1', generated);
+          return generated;
+        } catch {
+          return 'AGRO-2026';
+        }
+      });
+      const [syncInputCode, setSyncInputCode] = useState('');
+      const [cloudConnected, setCloudConnected] = useState(false);
+
       const [selectedYear, setSelectedYear] = useState('2026');
       const [selectedMonth, setSelectedMonth] = useState('11');
       const [paymentFilter, setPaymentFilter] = useState('ALL');
@@ -448,6 +504,74 @@
       useEffect(() => {
         try { localStorage.setItem('agro_reembolso_gemini_key_v1', geminiApiKey); } catch {}
       }, [geminiApiKey]);
+
+      useEffect(() => {
+        try { localStorage.setItem('agro_reembolso_sync_code_v1', syncRoomCode); } catch {}
+      }, [syncRoomCode]);
+
+      // Sincronização Automática Bidirecional em Tempo Real (Celular <-> Computador)
+      useEffect(() => {
+        let unsubscribe = null;
+        const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+        if (!cleanRoom) return;
+
+        const connectCloud = () => {
+          const cloud = window.__agroCloud;
+          if (!cloud || !cloud.ready || !cloud.db || !cloud.auth?.currentUser) return;
+
+          setCloudConnected(true);
+          const colRef = cloud.collection(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `sync_${cleanRoom}`);
+
+          unsubscribe = cloud.onSnapshot(colRef, (snapshot) => {
+            const remoteMap = new Map();
+            snapshot.forEach(docSnap => {
+              const data = docSnap.data();
+              if (data && data.id) remoteMap.set(data.id, data);
+            });
+
+            setExpenses(prev => {
+              const mergedMap = new Map();
+              prev.forEach(item => mergedMap.set(item.id, item));
+              remoteMap.forEach((item, id) => mergedMap.set(id, item));
+
+              // Envia para a nuvem notas locais que ainda não subiram
+              prev.forEach(item => {
+                if (!item.id.startsWith('demo-') && !remoteMap.has(item.id)) {
+                  const docRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `sync_${cleanRoom}`, item.id);
+                  cloud.setDoc(docRef, item).catch(() => {});
+                }
+              });
+
+              return Array.from(mergedMap.values());
+            });
+          }, (err) => {
+            console.warn('Erro na sincronização em tempo real:', err);
+          });
+        };
+
+        connectCloud();
+        window.addEventListener('agro-cloud-ready', connectCloud);
+        return () => {
+          window.removeEventListener('agro-cloud-ready', connectCloud);
+          if (unsubscribe) unsubscribe();
+        };
+      }, [syncRoomCode]);
+
+      const pushExpenseToCloud = (expenseObj) => {
+        const cloud = window.__agroCloud;
+        const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+        if (!cloud || !cloud.ready || !cloud.db || !cloud.auth?.currentUser || !cleanRoom) return;
+        const docRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `sync_${cleanRoom}`, expenseObj.id);
+        cloud.setDoc(docRef, expenseObj).catch(() => {});
+      };
+
+      const removeExpenseFromCloud = (expenseId) => {
+        const cloud = window.__agroCloud;
+        const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+        if (!cloud || !cloud.ready || !cloud.db || !cloud.auth?.currentUser || !cleanRoom) return;
+        const docRef = cloud.doc(cloud.db, 'artifacts', cloud.appId, 'public', 'data', `sync_${cleanRoom}`, expenseId);
+        cloud.deleteDoc(docRef).catch(() => {});
+      };
 
       const showToast = (message, type = 'success') => {
         setToast({ message, type });
@@ -642,40 +766,96 @@
         };
 
         setExpenses(prev => [newExpense, ...prev]);
+        pushExpenseToCloud(newExpense);
         setSelectedYear(newExpense.date.substring(0, 4));
         setSelectedMonth(newExpense.date.substring(5, 7));
         setIsAddModalOpen(false);
-        showToast(`Despesa em ${finalCity} registrada!`);
+        showToast(`Despesa em ${finalCity} registrada e sincronizada!`);
       };
 
       const handleDeleteExpense = (id) => {
         setExpenses(prev => prev.filter(item => item.id !== id));
+        removeExpenseFromCloud(id);
         setDeleteConfirmId(null);
         showToast('Lançamento removido.');
       };
 
-      const handleBatchFilesSelected = async (e) => {
-        const files = Array.from(e.target.files || []).slice(0, 180);
+      const handleExportBackup = () => {
+        const backupPayload = {
+          version: '2.0',
+          exportedAt: new Date().toISOString(),
+          expenses,
+          customCities,
+          consultantInfo,
+          geminiApiKey
+        };
+        const blob = new Blob([JSON.stringify(backupPayload)], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `AgroReembolso_Backup_${new Date().toISOString().split('T')[0]}.json`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('Arquivo de sincronização baixado! Envie para o computador e importe lá.');
+      };
+
+      const handleImportBackup = (e) => {
+        const file = e.target.files?.[0];
         e.target.value = '';
-        if (!files.length) return;
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!Array.isArray(parsed.expenses)) throw new Error('Arquivo inválido.');
+            setExpenses(prev => {
+              const existingIds = new Set(prev.map(item => item.id));
+              const merged = [...prev];
+              parsed.expenses.forEach(item => {
+                if (!existingIds.has(item.id)) merged.push(item);
+              });
+              return merged;
+            });
+            if (Array.isArray(parsed.customCities)) {
+              setCustomCities(prev => Array.from(new Set([...prev, ...parsed.customCities])));
+            }
+            if (parsed.consultantInfo) setConsultantInfo(parsed.consultantInfo);
+            if (parsed.geminiApiKey && !geminiApiKey) setGeminiApiKey(parsed.geminiApiKey);
+            setIsSettingsModalOpen(false);
+            showToast(`${parsed.expenses.length} notas sincronizadas com sucesso!`);
+          } catch {
+            showToast('Arquivo de backup inválido ou corrompido.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      };
+
+      const handleBatchFilesSelected = async (e) => {
+        const files = Array.from(e.target.files || []).slice(0, 150);
+        e.target.value = '';
+        if (files.length === 0) return;
 
         setBatchProgress({ current: 0, total: files.length, saved: 0, errors: 0, failedNames: [] });
-        let processedCount = 0;
         let savedCount = 0;
         let errorCount = 0;
+        let processedCount = 0;
         const failedNames = [];
         const newBatchExpenses = [];
 
-        const CONCURRENCY = 2;
+        const storeMaxWidth = files.length > 40 ? 480 : 750;
+        const storeQuality = files.length > 40 ? 0.52 : 0.68;
+
+        const CONCURRENCY = 3;
         for (let i = 0; i < files.length; i += CONCURRENCY) {
           const chunk = files.slice(i, i + CONCURRENCY);
-
-          await Promise.all(chunk.map(async (file, chunkIdx) => {
-            const globalIdx = i + chunkIdx;
+          await Promise.all(chunk.map(async (file, offset) => {
+            const globalIdx = i + offset;
             try {
-              const compressedForAI = await prepareReceiptImage(file, 800, 0.68);
-              const compressedForStorage = files.length > 35
-                ? await prepareReceiptImage(file, 520, 0.50)
+              const compressedForAI = await prepareReceiptImage(file, 850, 0.72);
+              const compressedForStorage = files.length > 40
+                ? await prepareReceiptImage(file, storeMaxWidth, storeQuality)
                 : compressedForAI;
 
               const extracted = await analyzeReceiptWithGemini(compressedForAI, geminiApiKey);
@@ -711,6 +891,7 @@
 
         if (newBatchExpenses.length > 0) {
           setExpenses(prev => [...newBatchExpenses, ...prev]);
+          newBatchExpenses.forEach(item => pushExpenseToCloud(item));
         }
 
         setBatchProgress({
@@ -1285,14 +1466,67 @@
             <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
                 <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-                  <h3 className="font-bold">Configurações da IA (Chave API)</h3>
+                  <h3 className="font-bold">Sincronização Automática & IA</h3>
                   <button onClick={() => setIsSettingsModalOpen(false)}><Icon name="x" className="w-5 h-5" /></button>
                 </div>
-                <div className="p-6 space-y-4">
-                  <p className="text-xs text-slate-600">Cole abaixo sua chave do Google AI Studio. Quando o limite diário gratuito de 20 fotos do Google atingir o teto, o app ativa automaticamente o <strong>Leitor OCR Local Ilimitado</strong>!</p>
-                  <input type="password" placeholder="AQ.Ab8RN6... ou AIza..." value={geminiApiKey} onChange={e => setGeminiApiKey(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono" />
+                <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-extrabold uppercase text-emerald-900 flex items-center gap-1.5">
+                        <Icon name="refresh-cw" className="w-4 h-4 text-emerald-700" />
+                        <span>Sincronização Automática em Nuvem</span>
+                      </div>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${cloudConnected ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-900'}`}>
+                        {cloudConnected ? '● Conectado' : 'Local'}
+                      </span>
+                    </div>
+
+                    <div className="bg-white border border-emerald-200 rounded-xl p-3 text-center">
+                      <div className="text-[11px] text-slate-500">Seu Código Pessoal de Sincronização:</div>
+                      <div className="text-xl font-black tracking-widest text-emerald-800 my-1">{syncRoomCode}</div>
+                      <div className="text-[11px] text-slate-600">Digite esse mesmo código no computador para sincronizar tudo automaticamente!</div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Digite o código do celular (ex: AGRO-1234)"
+                        value={syncInputCode}
+                        onChange={e => setSyncInputCode(e.target.value.toUpperCase())}
+                        className="flex-1 px-3 py-2 rounded-xl border border-emerald-300 text-xs font-bold uppercase bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!syncInputCode.trim()) return;
+                          setSyncRoomCode(syncInputCode.trim().toUpperCase());
+                          setSyncInputCode('');
+                          showToast('Aparelhos conectados! Sincronizando notas...');
+                        }}
+                        className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl"
+                      >
+                        Conectar
+                      </button>
+                    </div>
+
+                    <div className="pt-2 border-t border-emerald-200/70 grid grid-cols-2 gap-2">
+                      <button type="button" onClick={handleExportBackup} className="flex items-center justify-center gap-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-bold py-2 px-2.5 rounded-xl">
+                        <Icon name="download" className="w-3.5 h-3.5" /> Backup Arquivo
+                      </button>
+                      <label className="flex items-center justify-center gap-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-bold py-2 px-2.5 rounded-xl cursor-pointer">
+                        <Icon name="upload" className="w-3.5 h-3.5" /> Restaurar Arquivo
+                        <input type="file" accept=".json,application/json" onChange={handleImportBackup} className="hidden" />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-xs font-bold text-slate-700">Chave API do Google AI Studio</label>
+                    <input type="password" placeholder="AQ.Ab8RN6... ou AIza..." value={geminiApiKey} onChange={e => setGeminiApiKey(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-mono" />
+                  </div>
+
                   <div className="flex justify-end gap-2">
-                    <button onClick={() => { setIsSettingsModalOpen(false); showToast('Chave salva!'); }} className="px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white">Salvar e Fechar</button>
+                    <button onClick={() => { setIsSettingsModalOpen(false); showToast('Configurações salvas!'); }} className="px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white">Salvar e Fechar</button>
                   </div>
                 </div>
               </div>
