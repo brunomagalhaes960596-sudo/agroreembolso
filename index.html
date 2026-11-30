@@ -220,34 +220,51 @@
       };
 
       // =======================================================================
-      // LEITOR LOCAL DE BACKUP (CASO A CHAVE GEMINI DÊ ERRO DE COTA / REDE)
+      // LEITOR LOCAL DE BACKUP (SOMENTE SE A IA DO GOOGLE FALHAR POR COTA/REDE)
       // =======================================================================
-      async function analyzeReceiptLocalFallback(base64DataUrl) {
+      async function analyzeReceiptFallbackLocal(base64DataUrl) {
         const today = new Date().toISOString().split('T')[0];
         let text = '';
-        if (window.Tesseract) {
+        if (window.Tesseract && typeof window.Tesseract.createWorker === 'function') {
+          let worker = null;
+          try {
+            // Cria e encerra o worker por foto para não sobrecarregar a memória RAM do celular
+            worker = await window.Tesseract.createWorker('por');
+            const res = await worker.recognize(base64DataUrl);
+            text = (res && res.data && res.data.text) ? res.data.text : '';
+          } catch (e) {
+            text = '';
+          } finally {
+            if (worker) {
+              try { await worker.terminate(); } catch (e) {}
+            }
+          }
+        } else if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
           try {
             const res = await window.Tesseract.recognize(base64DataUrl, 'por');
             text = (res && res.data && res.data.text) ? res.data.text : '';
-          } catch (e) {}
+          } catch (e) {
+            text = '';
+          }
         }
 
-        const upper = text.toUpperCase();
+        const upper = text.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
 
-        // 1. Extrair valor linha por linha (sem juntar números de linhas vizinhas)
+        // 1. Extrair valor linha por linha (evita somar ou juntar linhas de impostos/alíquotas)
         let bestAmount = 0;
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i];
-          const uLine = line.toUpperCase();
-          if (uLine.includes('%') || uLine.includes('BASE DE CALCULO') || uLine.includes('ISS') || uLine.includes('CBS') || uLine.includes('IBS')) continue;
+          const uLine = line.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (uLine.includes('%') || uLine.includes('BASE DE CALCULO') || /\b(ISS|CBS|IBS)\b/.test(uLine)) continue;
+
           const matches = line.match(/(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2})/g);
           if (matches) {
             for (let m = 0; m < matches.length; m++) {
               const clean = matches[m].replace(/R\$/g, '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
               const val = parseFloat(clean);
               if (!isNaN(val) && val > 0 && val < 20000) {
-                if (uLine.includes('VALOR') || uLine.includes('TOTAL') || uLine.includes('PAGO')) {
+                if (/(?:VALOR\s*PAGO|VALOR|TOTAL|PAGO|CREDITO|DEBITO)/.test(uLine)) {
                   bestAmount = val;
                   break;
                 }
@@ -255,65 +272,44 @@
               }
             }
           }
-          if (bestAmount > 0 && (uLine.includes('VALOR') || uLine.includes('TOTAL'))) break;
+          if (bestAmount > 0 && /(?:VALOR\s*PAGO|VALOR|TOTAL|PAGO)/.test(uLine)) break;
         }
 
         // 2. Data
         let extractedDate = today;
-        const dateMatch = text.match(/(\d{2})\/(\d{2})\/(20\d{2})/);
+        const dateMatch = text.match(/(\d{2})[\/.-](\d{2})[\/.-](20\d{2})/);
         if (dateMatch) {
           extractedDate = dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1];
         }
 
-        // 3. Categoria
+        // 3. Categoria alinhada às 8 categorias agronômicas
         let category = 'alimentacao';
-        if (/PEDAGIO|CONCESSIONARIA|INTERVIAS|RODOVIA|PASSAGEM VEICULAR|PRACA/.test(upper)) category = 'pedagio';
-        else if (/POSTO|DIESEL|GASOLINA|ETANOL|COMBUSTIVEL|AUTO POSTO|ABASTEC/.test(upper)) category = 'combustivel';
+        if (/PEDAGIO|CONCESSIONARIA|INTERVIAS|ROTA DO OESTE|PASSAGEM VEICULAR|PRACA/.test(upper)) category = 'pedagio';
+        else if (/POSTO|DIESEL|GASOLINA|ETANOL|COMBUSTIVEL|AUTO POSTO|ABASTEC|ARLA/.test(upper)) category = 'combustivel';
         else if (/HOTEL|POUSADA|HOSPEDAGEM|DIARIA/.test(upper)) category = 'hotel';
         else if (/LAVA|DUCHA|HIGIENIZACAO/.test(upper)) category = 'lavagem';
         else if (/OFICINA|BORRACHARIA|OLEO|PECAS|ALINHAMENTO/.test(upper)) category = 'manutencao';
-        else if (/AGROPECUARIA|FERRAGEM|EPI|TRADO/.test(upper)) category = 'ferramenta';
+        else if (/AGROPECUARIA|FERRAGEM|EPI|TRADO|TRENA/.test(upper)) category = 'ferramenta';
 
         // 4. Cidade
-        let city = 'Sinop - MT';
-        const cityMap = [
-          ['NOVA UBIRATA', 'Nova Ubiratã - MT'],
-          ['TAPURAH', 'Tapurah - MT'],
-          ['SORRISO', 'Sorriso - MT'],
-          ['SINOP', 'Sinop - MT'],
-          ['LUCAS DO RIO VERDE', 'Lucas do Rio Verde - MT'],
-          ['MARCELANDIA', 'Marcelândia - MT'],
-          ['VERA', 'Vera - MT'],
-          ['FELIZ NATAL', 'Feliz Natal - MT'],
-          ['SANTA CARMEM', 'Santa Carmem - MT'],
-          ['JUARA', 'Juara - MT'],
-          ['IPIRANGA DO NORTE', 'Ipiranga do Norte - MT'],
-          ['ITAUBA', 'Itaúba - MT']
-        ];
-        for (let c = 0; c < cityMap.length; c++) {
-          if (upper.includes(cityMap[c][0])) {
-            city = cityMap[c][1];
-            break;
-          }
-        }
+        const city = normalizeCityName(upper);
 
         const desc = category === 'pedagio'
-          ? 'Pedágio Rodoviário'
-          : (lines.find(l => l.length > 4 && !/CNPJ|CPF|CHAVE|DATA|REGISTRO/.test(l.toUpperCase())) || 'Nota Fiscal (Conferir)');
+          ? (upper.includes('INTERVIAS') ? 'Pedágio Intervias' : upper.includes('ROTA DO OESTE') ? 'Pedágio Nova Rota do Oeste' : 'Pedágio Rodoviário')
+          : (lines.find(l => l.length > 4 && !/CNPJ|CPF|CHAVE|DATA|REGISTRO|VIA CLIENTE/.test(l.toUpperCase())) || 'Nota Fiscal (Conferir)');
 
-        return {
-          description: desc.slice(0, 55),
+        return normalizeReceiptData({
+          description: desc,
           amount: bestAmount,
           date: extractedDate,
           category: category,
           city: city,
-          notes: 'Lido offline — confira valor/descrição se necessário',
-          usedFallback: true
-        };
+          notes: 'Lido offline — confira valor/descrição se necessário'
+        }, 'Nota Fiscal (Conferir)', 'Lido offline — confira valor/descrição se necessário');
       }
 
       // =======================================================================
-      // MOTOR PRINCIPAL GEMINI (COM DIAGNÓSTICO REAL + BACKUP AUTOMÁTICO)
+      // MOTOR PRINCIPAL GEMINI (1 CHAMADA POR NOTA + SEM DESPERDÍCIO DE COTA)
       // =======================================================================
       async function analyzeReceiptWithGemini(base64DataUrl, customApiKey = "") {
         const apiKey = (customApiKey || "").trim();
@@ -376,7 +372,7 @@ Extraia com precisão:
           }
         };
 
-        const models = ["gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"];
+        const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
         let lastError = null;
 
         for (let m = 0; m < models.length; m++) {
@@ -394,7 +390,9 @@ Extraia com precisão:
             if (!response.ok) {
               const errJson = await response.json().catch(() => null);
               const errMsg = errJson?.error?.message || ('HTTP ' + response.status);
-              throw new Error(errMsg);
+              const err = new Error(errMsg);
+              err.status = response.status;
+              throw err;
             }
 
             const result = await response.json();
@@ -402,79 +400,17 @@ Extraia com precisão:
             if (!textResponse) throw new Error('Resposta vazia da IA');
 
             const parsed = JSON.parse(textResponse);
-            const validCategory = CATEGORIES.some(c => c.id === parsed.category)
-              ? parsed.category
-              : 'alimentacao';
-
-            return {
-              description: parsed.description || 'Nota Fiscal Escaneada',
-              amount: Number(parsed.amount) || 0,
-              date: /^\d{4}-\d{2}-\d{2}$/.test(parsed.date) ? parsed.date : new Date().toISOString().split('T')[0],
-              category: validCategory,
-              city: parsed.city || 'Sinop - MT',
-              notes: parsed.notes || ''
-            };
+            return normalizeReceiptData(parsed, 'Nota Fiscal Escaneada', '');
           } catch (err) {
             lastError = err;
+            // Só tenta o próximo modelo se o atual não existir (404). Para 429 (cota) ou 400/403, para na hora e não gasta mais cota!
+            if (err && err.status && err.status !== 404) {
+              break;
+            }
           }
         }
 
         throw lastError || new Error('Falha na leitura da IA');
-      }
-
-      // Leitor local de backup caso a API Gemini retorne erro/cota
-      async function analyzeReceiptFallbackLocal(base64DataUrl) {
-        let text = '';
-        if (window.Tesseract) {
-          try {
-            const res = await window.Tesseract.recognize(base64DataUrl, 'por');
-            text = (res && res.data && res.data.text) ? res.data.text : '';
-          } catch (e) {}
-        }
-        const upper = text.toUpperCase();
-
-        // Extrai valor monetário de forma segura (sem juntar linhas)
-        let amount = 0;
-        const valRegex = /(?:VALOR\s*PAGO|VALOR|TOTAL|R\$)\s*:?\s*(\d{1,4}[.,]\d{2})\b/gi;
-        let match;
-        const candidates = [];
-        while ((match = valRegex.exec(text)) !== null) {
-          const num = parseFloat(match[1].replace(',', '.'));
-          if (!isNaN(num) && num > 0 && num < 50000) candidates.push(num);
-        }
-        if (candidates.length > 0) amount = candidates[0];
-
-        // Data DD/MM/AAAA ou DD.MM.AAAA
-        let date = new Date().toISOString().split('T')[0];
-        const dMatch = text.match(/(\d{2})[\/.](\d{2})[\/.](\d{4})/);
-        if (dMatch) {
-          date = dMatch[3] + '-' + dMatch[2] + '-' + dMatch[1];
-        }
-
-        // Categoria
-        let category = 'alimentacao';
-        let description = 'Nota Fiscal (Leitura Local)';
-        if (upper.includes('INTERVIAS') || upper.includes('ROTA DO OESTE') || upper.includes('PEDAGIO') || upper.includes('PASSAGEM')) {
-          category = 'pedagio';
-          description = upper.includes('INTERVIAS') ? 'Pedágio Intervias' : 'Pedágio Rodoviário';
-        } else if (upper.includes('DIESEL') || upper.includes('POSTO') || upper.includes('GASOLINA') || upper.includes('ETANOL')) {
-          category = 'combustivel';
-          description = 'Abastecimento Posto';
-        } else if (upper.includes('HOTEL') || upper.includes('POUSADA') || upper.includes('HOSPEDAGEM')) {
-          category = 'hotel';
-          description = 'Hotel / Hospedagem';
-        }
-
-        // Cidade MT
-        let city = 'Sinop - MT';
-        for (let i = 0; i < CITIES_MT.length; i++) {
-          const c = CITIES_MT[i];
-          if (c === 'Outros') continue;
-          const bare = c.replace(' - MT', '').toUpperCase();
-          if (upper.includes(bare)) { city = c; break; }
-        }
-
-        return { description, amount, date, category, city, notes: 'Lido offline (verifique o valor)' };
       }
 
       // =======================================================================
@@ -607,17 +543,17 @@ Extraia com precisão:
             setApiTestResult({ ok: false, msg: 'Cole uma Chave API primeiro.' });
             return;
           }
+          if (!key.startsWith('AIza') || key.length < 25) {
+            setApiTestResult({ ok: false, msg: 'Formato de chave inválido. Confira se copiou a chave completa (AIza...).' });
+            return;
+          }
           setIsTestingApi(true);
           setApiTestResult(null);
           try {
-            const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + encodeURIComponent(key), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ contents: [{ parts: [{ text: "Responda apenas: OK" }] }] })
-            });
-            const data = await resp.json();
+            const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(key));
+            const data = await resp.json().catch(() => null);
             if (resp.ok) {
-              setApiTestResult({ ok: true, msg: 'Chave API funcionando perfeitamente!' });
+              setApiTestResult({ ok: true, msg: 'Chave válida e ativa no Google (0 cotas gastas no teste).' });
             } else {
               setApiTestResult({ ok: false, msg: (data && data.error && data.error.message) ? data.error.message : 'Erro HTTP ' + resp.status });
             }
@@ -1092,34 +1028,35 @@ Extraia com precisão:
 
           // CABEÇALHO
           h('header', { className: 'bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white shadow-lg sticky top-0 z-30' },
-            h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4' },
-              h('div', { className: 'flex flex-col md:flex-row md:items-center md:justify-between gap-4' },
-                h('div', { className: 'flex items-center justify-between' },
-                  h('div', { className: 'flex items-center gap-3' },
-                    h('div', { className: 'bg-emerald-500/20 border border-emerald-400/30 p-2.5 rounded-xl backdrop-blur-sm' },
-                      h(Icon, { name: 'sprout', className: 'w-7 h-7 text-emerald-300' })
+            h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5' },
+              h('div', { className: 'flex flex-col md:flex-row md:items-center md:justify-between gap-3.5' },
+                h('div', { className: 'flex items-center justify-between gap-3 min-w-0' },
+                  h('div', { className: 'flex items-center gap-3 min-w-0' },
+                    h('div', { className: 'bg-emerald-500/20 border border-emerald-400/30 p-2.5 rounded-xl backdrop-blur-sm shrink-0' },
+                      h(Icon, { name: 'sprout', className: 'w-6 h-6 sm:w-7 sm:h-7 text-emerald-300' })
                     ),
-                    h('div', null,
-                      h('div', { className: 'flex items-center gap-2' },
-                        h('h1', { className: 'text-xl sm:text-2xl font-bold tracking-tight text-white' },
+                    h('div', { className: 'min-w-0' },
+                      h('div', { className: 'flex items-center gap-2 flex-wrap' },
+                        h('h1', { className: 'text-lg sm:text-2xl font-bold tracking-tight text-white leading-tight' },
                           'AgroReembolso ', h('span', { className: 'text-emerald-300 font-extrabold' }, 'Pro')
                         ),
-                        h('span', { className: 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/30' },
+                        h('span', { className: 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 shrink-0' },
                           'v5.0 Blindado'
                         )
                       ),
-                      h('p', { className: 'text-xs sm:text-sm text-emerald-100/80' },
+                      h('p', { className: 'text-xs text-emerald-100/80 truncate' },
                         'Leitor de Notas IA • Roteiro Norte MT • Fechamento Mensal'
                       )
                     )
                   ),
                   h('button', {
+                    type: 'button',
                     onClick: () => handleOpenNewModal(true),
-                    className: 'md:hidden flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-bold px-3.5 py-2.5 rounded-xl shadow-md active:scale-95 transition-all'
-                  }, h(Icon, { name: 'camera', className: 'w-5 h-5' }), h('span', null, 'Escanear'))
+                    className: 'md:hidden inline-flex items-center justify-center gap-1.5 bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold px-3.5 py-2 rounded-xl shadow-md active:scale-95 transition-all shrink-0 whitespace-nowrap text-xs'
+                  }, h(Icon, { name: 'camera', className: 'w-4 h-4 shrink-0' }), h('span', null, 'Escanear'))
                 ),
 
-                h('div', { className: 'flex flex-wrap items-center gap-2 sm:gap-3' },
+                h('div', { className: 'flex flex-wrap items-center gap-2 sm:gap-2.5' },
                   h('div', { className: 'flex items-center bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-2.5 py-1.5' },
                     h(Icon, { name: 'calendar', className: 'w-4 h-4 text-emerald-300 mr-2 shrink-0' }),
                     h('select', {
@@ -1282,11 +1219,11 @@ Extraia com precisão:
                 ),
 
                 h('div', { className: 'mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2' },
-                  h('span', { className: 'text-xs text-slate-500' }, 'Passar notas para o notebook:'),
+                  h('span', { className: 'text-xs text-slate-500' }, 'Salvar backup das notas do celular:'),
                   h('button', {
                     onClick: handleExportBackupJSON,
                     className: 'inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer'
-                  }, h(Icon, { name: 'download', className: 'w-3.5 h-3.5' }), h('span', null, 'Exportar Arquivo'))
+                  }, h(Icon, { name: 'download', className: 'w-3.5 h-3.5' }), h('span', null, 'Exportar Backup'))
                 )
               )
             ),
@@ -1752,8 +1689,8 @@ Extraia com precisão:
 
               h('div', { className: 'p-6 space-y-4' },
                 h('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900 space-y-1' },
-                  h('p', { className: 'font-bold' }, 'Chave API do Google Gemini:'),
-                  h('p', null, 'Cole abaixo sua chave gerada no Google AI Studio e clique em "Testar Chave" para confirmar se está ativa.')
+                  h('p', { className: 'font-bold' }, 'Chave API do Google Gemini (Uso no Celular):'),
+                  h('p', null, 'Cole abaixo sua chave gerada no Google AI Studio e clique em "Testar Chave" para confirmar se está ativa no seu celular.')
                 ),
 
                 h('div', null,
@@ -1779,7 +1716,7 @@ Extraia com precisão:
                 ),
 
                 h('div', { className: 'bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2' },
-                  h('div', { className: 'text-xs font-bold text-slate-700' }, 'Transferir Notas entre Celular e Notebook (Arquivo):'),
+                  h('div', { className: 'text-xs font-bold text-slate-700' }, 'Segurança e Backup das Notas no Celular:'),
                   h('div', { className: 'grid grid-cols-2 gap-2' },
                     h('button', { type: 'button', onClick: handleExportBackupJSON, className: 'bg-slate-800 text-white text-xs font-bold py-2.5 rounded-xl cursor-pointer' }, 'Exportar Backup'),
                     h('button', { type: 'button', onClick: () => importBackupRef.current?.click(), className: 'bg-white border border-slate-300 text-slate-800 text-xs font-bold py-2.5 rounded-xl cursor-pointer' }, 'Importar Backup'),
