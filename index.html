@@ -19,7 +19,7 @@
   <!-- Lucide Icons -->
   <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
 
-  <!-- OCR Local de Backup (Tesseract.js) caso a cota da API Gemini esteja bloqueada -->
+  <!-- OCR Local de Contingência (caso fique sem internet ou estoure a cota da chave) -->
   <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- Suporte a fotos iPhone (.HEIC) -->
@@ -58,10 +58,10 @@
 
   <script>
     // =========================================================================
-    // ARMAZENAMENTO SEGURO INDEXEDDB
+    // 1. BANCO DE DADOS LOCAL SEGURO NO CELULAR (INDEXEDDB)
     // =========================================================================
     const AgroStorage = {
-      dbName: 'AgroReembolsoOriginalDB',
+      dbName: 'AgroReembolsoCleanDB',
       storeName: 'expenses',
       open() {
         return new Promise((resolve, reject) => {
@@ -124,6 +124,299 @@
       }
     };
 
+    // =========================================================================
+    // 2. CONSTANTES: 8 CATEGORIAS AGRONÔMICAS & CIDADES DO ROTEIRO NORTE MT
+    // =========================================================================
+    const CATEGORIES = [
+      { id: 'combustivel', name: 'Combustível', icon: 'fuel', color: '#ef4444', bg: 'bg-red-100 text-red-700 border-red-200' },
+      { id: 'hotel', name: 'Hotel / Hospedagem', icon: 'hotel', color: '#3b82f6', bg: 'bg-blue-100 text-blue-700 border-blue-200' },
+      { id: 'pedagio', name: 'Pedágio', icon: 'car', color: '#f59e0b', bg: 'bg-amber-100 text-amber-700 border-amber-200' },
+      { id: 'alimentacao', name: 'Alimentação', icon: 'utensils', color: '#10b981', bg: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+      { id: 'acao_produtor', name: 'Ação com Produtor', icon: 'users', color: '#8b5cf6', bg: 'bg-purple-100 text-purple-700 border-purple-200' },
+      { id: 'ferramenta', name: 'Ferramenta de Trabalho', icon: 'wrench', color: '#f97316', bg: 'bg-orange-100 text-orange-700 border-orange-200' },
+      { id: 'lavagem', name: 'Lavagem de Veículo', icon: 'sparkles', color: '#06b6d4', bg: 'bg-cyan-100 text-cyan-700 border-cyan-200' },
+      { id: 'manutencao', name: 'Manutenção de Veículo', icon: 'car-front', color: '#64748b', bg: 'bg-slate-100 text-slate-700 border-slate-200' }
+    ];
+
+    const CITIES_MT = [
+      'Nova Ubiratã - MT',
+      'Tapurah - MT',
+      'Sinop - MT',
+      'Marcelândia - MT',
+      'Vera - MT',
+      'Feliz Natal - MT',
+      'Santa Carmem - MT',
+      'Juara - MT',
+      'Ipiranga do Norte - MT',
+      'Itaúba - MT',
+      'Sorriso - MT',
+      'Lucas do Rio Verde - MT',
+      'Outros'
+    ];
+
+    const MONTHS = [
+      { value: '01', label: 'Janeiro' }, { value: '02', label: 'Fevereiro' }, { value: '03', label: 'Março' },
+      { value: '04', label: 'Abril' }, { value: '05', label: 'Maio' }, { value: '06', label: 'Junho' },
+      { value: '07', label: 'Julho' }, { value: '08', label: 'Agosto' }, { value: '09', label: 'Setembro' },
+      { value: '10', label: 'Outubro' }, { value: '11', label: 'Novembro' }, { value: '12', label: 'Dezembro' }
+    ];
+
+    // =========================================================================
+    // 3. FUNÇÕES DE FORMATAÇÃO E NORMALIZAÇÃO (CIDADES, VALORES E DATAS)
+    // =========================================================================
+    const formatCurrency = (value) => {
+      return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
+    };
+
+    const formatDateBR = (isoDate) => {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return parts[2] + '/' + parts[1] + '/' + parts[0];
+    };
+
+    function normalizeCityName(rawText) {
+      if (!rawText) return 'Sinop - MT';
+      const upper = String(rawText).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const known = CITIES_MT.filter(c => c !== 'Outros');
+      for (let i = 0; i < known.length; i++) {
+        const cityBase = known[i].split(' - ')[0].toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (upper.includes(cityBase)) return known[i];
+      }
+      const trimmed = String(rawText).trim();
+      return trimmed.length > 2 ? trimmed : 'Outros';
+    }
+
+    function normalizeReceiptData(raw, fallbackDesc = 'Nota Fiscal Escaneada', fallbackNotes = '') {
+      const today = new Date().toISOString().split('T')[0];
+      const validCat = CATEGORIES.some(c => c.id === raw?.category) ? raw.category : 'alimentacao';
+      const parsedAmount = Number(String(raw?.amount ?? 0).replace(',', '.'));
+      return {
+        description: (raw?.description && String(raw.description).trim()) ? String(raw.description).trim() : fallbackDesc,
+        amount: !isNaN(parsedAmount) && parsedAmount > 0 ? Math.round(parsedAmount * 100) / 100 : 0,
+        date: /^\d{4}-\d{2}-\d{2}$/.test(raw?.date || '') ? raw.date : today,
+        category: validCat,
+        city: normalizeCityName(raw?.city),
+        notes: (raw?.notes && String(raw.notes).trim()) ? String(raw.notes).trim() : fallbackNotes
+      };
+    }
+
+    const compressReceiptImage = async (file, maxWidth = 1024, quality = 0.78) => {
+      let workingBlob = file;
+      const lowerName = (file.name || '').toLowerCase();
+      if ((lowerName.endsWith('.heic') || lowerName.endsWith('.heif') || file.type === 'image/heic') && window.heic2any) {
+        try {
+          const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.80 });
+          workingBlob = Array.isArray(converted) ? converted[0] : converted;
+        } catch (e) {}
+      }
+
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(workingBlob);
+        reader.onload = (event) => {
+          const img = new Image();
+          img.src = event.target.result;
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = (err) => reject(err);
+        };
+        reader.onerror = (err) => reject(err);
+      });
+    };
+
+    // =========================================================================
+    // 4. MOTOR DE LEITURA DE NOTAS (IA GEMINI + CONTINGÊNCIA OFFLINE NO CELULAR)
+    // =========================================================================
+    async function analyzeReceiptFallbackLocal(base64DataUrl) {
+      const today = new Date().toISOString().split('T')[0];
+      let text = '';
+      if (window.Tesseract && typeof window.Tesseract.createWorker === 'function') {
+        let worker = null;
+        try {
+          worker = await window.Tesseract.createWorker('por');
+          const res = await worker.recognize(base64DataUrl);
+          text = (res && res.data && res.data.text) ? res.data.text : '';
+        } catch (e) {
+          text = '';
+        } finally {
+          if (worker) {
+            try { await worker.terminate(); } catch (e) {}
+          }
+        }
+      }
+
+      const upper = text.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+      let bestAmount = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const uLine = line.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (uLine.includes('%') || uLine.includes('BASE DE CALCULO') || /\b(ISS|CBS|IBS)\b/.test(uLine)) continue;
+
+        const matches = line.match(/(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2})/g);
+        if (matches) {
+          for (let m = 0; m < matches.length; m++) {
+            const clean = matches[m].replace(/R\$/g, '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
+            const val = parseFloat(clean);
+            if (!isNaN(val) && val > 0 && val < 20000) {
+              if (/(?:VALOR\s*PAGO|VALOR|TOTAL|PAGO|CREDITO|DEBITO)/.test(uLine)) {
+                bestAmount = val;
+                break;
+              }
+              if (bestAmount === 0) bestAmount = val;
+            }
+          }
+        }
+        if (bestAmount > 0 && /(?:VALOR\s*PAGO|VALOR|TOTAL|PAGO)/.test(uLine)) break;
+      }
+
+      let extractedDate = today;
+      const dateMatch = text.match(/(\d{2})[\/.-](\d{2})[\/.-](20\d{2})/);
+      if (dateMatch) {
+        extractedDate = dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1];
+      }
+
+      let category = 'alimentacao';
+      if (/PEDAGIO|CONCESSIONARIA|INTERVIAS|ROTA DO OESTE|PASSAGEM VEICULAR|PRACA/.test(upper)) category = 'pedagio';
+      else if (/POSTO|DIESEL|GASOLINA|ETANOL|COMBUSTIVEL|AUTO POSTO|ABASTEC|ARLA/.test(upper)) category = 'combustivel';
+      else if (/HOTEL|POUSADA|HOSPEDAGEM|DIARIA/.test(upper)) category = 'hotel';
+      else if (/LAVA|DUCHA|HIGIENIZACAO/.test(upper)) category = 'lavagem';
+      else if (/OFICINA|BORRACHARIA|OLEO|PECAS|ALINHAMENTO/.test(upper)) category = 'manutencao';
+      else if (/AGROPECUARIA|FERRAGEM|EPI|TRADO|TRENA/.test(upper)) category = 'ferramenta';
+
+      const city = normalizeCityName(upper);
+      const desc = category === 'pedagio'
+        ? (upper.includes('INTERVIAS') ? 'Pedágio Intervias' : upper.includes('ROTA DO OESTE') ? 'Pedágio Nova Rota do Oeste' : 'Pedágio Rodoviário')
+        : (lines.find(l => l.length > 4 && !/CNPJ|CPF|CHAVE|DATA|REGISTRO|VIA CLIENTE/.test(l.toUpperCase())) || 'Nota Fiscal (Conferir)');
+
+      return normalizeReceiptData({
+        description: desc,
+        amount: bestAmount,
+        date: extractedDate,
+        category: category,
+        city: city,
+        notes: 'Lido offline — confira valor e cidade'
+      }, 'Nota Fiscal (Conferir)', 'Lido offline — confira valor e cidade');
+    }
+
+    async function analyzeReceiptWithGemini(base64DataUrl, customApiKey = "") {
+      const apiKey = (customApiKey || "").trim();
+      if (!apiKey) {
+        throw new Error("NO_API_KEY");
+      }
+
+      const base64Clean = base64DataUrl.split(',')[1];
+      const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
+
+      const prompt = `Você é um assistente contábil especialista em despesas de viagem de Consultores Agrônomos no Norte de Mato Grosso, Brasil.
+Analise esta foto de nota fiscal, cupom fiscal, recibo de pedágio, posto de combustível, hotel ou restaurante.
+Extraia com precisão:
+1. "description": Nome do estabelecimento e breve resumo do item principal (ex: "Posto Ipiranga - Diesel S10", "Hotel Fazenda", "Pedágio Intervias").
+2. "amount": Valor total numérico da nota em Reais (apenas número, ex: 14.00 ou 145.50). Se houver impostos informativos (CBS/IBS/ISS), pegue o valor total pago.
+3. "date": Data da emissão no formato YYYY-MM-DD. Se não estiver legível, retorne (${new Date().toISOString().split('T')[0]}).
+4. "category": Classifique OBRIGATORIAMENTE em um destes IDs exatos:
+   - "combustivel" (postos, gasolina, diesel, etanol, arla)
+   - "hotel" (hotéis, pousadas, hospedagem)
+   - "pedagio" (praças de pedágio, sem parar, tickets de rodovia)
+   - "alimentacao" (restaurantes, lanchonetes, padarias, refeições individuais)
+   - "acao_produtor" (almoços/jantares com clientes/produtores, cafés, brindes ou eventos em fazenda)
+   - "ferramenta" (agropecuárias, ferragens, EPIs, trenas, trados, lupas, amostras)
+   - "lavagem" (lava-jato, ducha, limpeza de caminhonete/carro)
+   - "manutencao" (oficinas, borracharia, troca de óleo, peças, alinhamento)
+5. "city": Município onde a nota foi emitida. Se corresponder a uma destas cidades de MT, retorne o nome exato:
+   "Nova Ubiratã - MT", "Tapurah - MT", "Sinop - MT", "Marcelândia - MT", "Vera - MT", "Feliz Natal - MT", "Santa Carmem - MT", "Juara - MT", "Ipiranga do Norte - MT", "Itaúba - MT", "Sorriso - MT", "Lucas do Rio Verde - MT".
+   Se for outra cidade identificável no cupom, retorne "Cidade - UF". Caso contrário, "Outros".
+6. "notes": Observação útil extraída do cupom (praça, litros abastecidos, placa, se visível).`;
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: mimeType,
+                  data: base64Clean
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              description: { type: "STRING" },
+              amount: { type: "NUMBER" },
+              date: { type: "STRING" },
+              category: { type: "STRING" },
+              city: { type: "STRING" },
+              notes: { type: "STRING" }
+            },
+            required: ["description", "amount", "date", "category", "city"]
+          }
+        }
+      };
+
+      const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+      let lastError = null;
+
+      for (let m = 0; m < models.length; m++) {
+        const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + models[m] + ":generateContent";
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-goog-api-key': apiKey
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            const errJson = await response.json().catch(() => null);
+            const errMsg = errJson?.error?.message || ('HTTP ' + response.status);
+            const err = new Error(errMsg);
+            err.status = response.status;
+            throw err;
+          }
+
+          const result = await response.json();
+          const textResponse = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!textResponse) throw new Error('Resposta vazia da IA');
+
+          const parsed = JSON.parse(textResponse);
+          return normalizeReceiptData(parsed, 'Nota Fiscal Escaneada', '');
+        } catch (err) {
+          lastError = err;
+          if (err && err.status && err.status !== 404) {
+            break;
+          }
+        }
+      }
+
+      throw lastError || new Error('Falha na leitura da IA');
+    }
+
+    // =========================================================================
+    // 5. APLICATIVO REACT PRINCIPAL (OTIMIZADO 100% PARA CELULAR)
+    // =========================================================================
     (function() {
       const h = React.createElement;
       const { useState, useEffect, useMemo, useRef } = React;
@@ -138,284 +431,6 @@
         return h('span', { ref: spanRef, className: 'inline-flex items-center justify-center shrink-0', style });
       }
 
-      const CATEGORIES = [
-        { id: 'combustivel', name: 'Combustível', icon: 'fuel', color: '#ef4444', bg: 'bg-red-100 text-red-700 border-red-200' },
-        { id: 'hotel', name: 'Hotel / Hospedagem', icon: 'hotel', color: '#3b82f6', bg: 'bg-blue-100 text-blue-700 border-blue-200' },
-        { id: 'pedagio', name: 'Pedágio', icon: 'car', color: '#f59e0b', bg: 'bg-amber-100 text-amber-700 border-amber-200' },
-        { id: 'alimentacao', name: 'Alimentação', icon: 'utensils', color: '#10b981', bg: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-        { id: 'acao_produtor', name: 'Ação com Produtor', icon: 'users', color: '#8b5cf6', bg: 'bg-purple-100 text-purple-700 border-purple-200' },
-        { id: 'ferramenta', name: 'Ferramenta de Trabalho', icon: 'wrench', color: '#f97316', bg: 'bg-orange-100 text-orange-700 border-orange-200' },
-        { id: 'lavagem', name: 'Lavagem de Veículo', icon: 'sparkles', color: '#06b6d4', bg: 'bg-cyan-100 text-cyan-700 border-cyan-200' },
-        { id: 'manutencao', name: 'Manutenção de Veículo', icon: 'car-front', color: '#64748b', bg: 'bg-slate-100 text-slate-700 border-slate-200' }
-      ];
-
-      const CITIES_MT = [
-        'Nova Ubiratã - MT',
-        'Tapurah - MT',
-        'Sinop - MT',
-        'Marcelândia - MT',
-        'Vera - MT',
-        'Feliz Natal - MT',
-        'Santa Carmem - MT',
-        'Juara - MT',
-        'Ipiranga do Norte - MT',
-        'Itaúba - MT',
-        'Sorriso - MT',
-        'Lucas do Rio Verde - MT',
-        'Outros'
-      ];
-
-      const MONTHS = [
-        { value: '01', label: 'Janeiro' }, { value: '02', label: 'Fevereiro' }, { value: '03', label: 'Março' },
-        { value: '04', label: 'Abril' }, { value: '05', label: 'Maio' }, { value: '06', label: 'Junho' },
-        { value: '07', label: 'Julho' }, { value: '08', label: 'Agosto' }, { value: '09', label: 'Setembro' },
-        { value: '10', label: 'Outubro' }, { value: '11', label: 'Novembro' }, { value: '12', label: 'Dezembro' }
-      ];
-
-      const formatCurrency = (value) => {
-        return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value) || 0);
-      };
-
-      const formatDateBR = (isoDate) => {
-        if (!isoDate) return '';
-        const parts = isoDate.split('-');
-        if (parts.length !== 3) return isoDate;
-        return parts[2] + '/' + parts[1] + '/' + parts[0];
-      };
-
-      const compressReceiptImage = async (file, maxWidth = 1024, quality = 0.78) => {
-        let workingBlob = file;
-        const lowerName = (file.name || '').toLowerCase();
-        if ((lowerName.endsWith('.heic') || lowerName.endsWith('.heif') || file.type === 'image/heic') && window.heic2any) {
-          try {
-            const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.80 });
-            workingBlob = Array.isArray(converted) ? converted[0] : converted;
-          } catch (e) {}
-        }
-
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.readAsDataURL(workingBlob);
-          reader.onload = (event) => {
-            const img = new Image();
-            img.src = event.target.result;
-            img.onload = () => {
-              const canvas = document.createElement('canvas');
-              let width = img.width;
-              let height = img.height;
-              if (width > maxWidth) {
-                height = Math.round((height * maxWidth) / width);
-                width = maxWidth;
-              }
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(img, 0, 0, width, height);
-              resolve(canvas.toDataURL('image/jpeg', quality));
-            };
-            img.onerror = (err) => reject(err);
-          };
-          reader.onerror = (err) => reject(err);
-        });
-      };
-
-      // =======================================================================
-      // LEITOR LOCAL DE BACKUP (SOMENTE SE A IA DO GOOGLE FALHAR POR COTA/REDE)
-      // =======================================================================
-      async function analyzeReceiptFallbackLocal(base64DataUrl) {
-        const today = new Date().toISOString().split('T')[0];
-        let text = '';
-        if (window.Tesseract && typeof window.Tesseract.createWorker === 'function') {
-          let worker = null;
-          try {
-            // Cria e encerra o worker por foto para não sobrecarregar a memória RAM do celular
-            worker = await window.Tesseract.createWorker('por');
-            const res = await worker.recognize(base64DataUrl);
-            text = (res && res.data && res.data.text) ? res.data.text : '';
-          } catch (e) {
-            text = '';
-          } finally {
-            if (worker) {
-              try { await worker.terminate(); } catch (e) {}
-            }
-          }
-        } else if (window.Tesseract && typeof window.Tesseract.recognize === 'function') {
-          try {
-            const res = await window.Tesseract.recognize(base64DataUrl, 'por');
-            text = (res && res.data && res.data.text) ? res.data.text : '';
-          } catch (e) {
-            text = '';
-          }
-        }
-
-        const upper = text.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-
-        // 1. Extrair valor linha por linha (evita somar ou juntar linhas de impostos/alíquotas)
-        let bestAmount = 0;
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i];
-          const uLine = line.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-          if (uLine.includes('%') || uLine.includes('BASE DE CALCULO') || /\b(ISS|CBS|IBS)\b/.test(uLine)) continue;
-
-          const matches = line.match(/(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2})/g);
-          if (matches) {
-            for (let m = 0; m < matches.length; m++) {
-              const clean = matches[m].replace(/R\$/g, '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
-              const val = parseFloat(clean);
-              if (!isNaN(val) && val > 0 && val < 20000) {
-                if (/(?:VALOR\s*PAGO|VALOR|TOTAL|PAGO|CREDITO|DEBITO)/.test(uLine)) {
-                  bestAmount = val;
-                  break;
-                }
-                if (bestAmount === 0) bestAmount = val;
-              }
-            }
-          }
-          if (bestAmount > 0 && /(?:VALOR\s*PAGO|VALOR|TOTAL|PAGO)/.test(uLine)) break;
-        }
-
-        // 2. Data
-        let extractedDate = today;
-        const dateMatch = text.match(/(\d{2})[\/.-](\d{2})[\/.-](20\d{2})/);
-        if (dateMatch) {
-          extractedDate = dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1];
-        }
-
-        // 3. Categoria alinhada às 8 categorias agronômicas
-        let category = 'alimentacao';
-        if (/PEDAGIO|CONCESSIONARIA|INTERVIAS|ROTA DO OESTE|PASSAGEM VEICULAR|PRACA/.test(upper)) category = 'pedagio';
-        else if (/POSTO|DIESEL|GASOLINA|ETANOL|COMBUSTIVEL|AUTO POSTO|ABASTEC|ARLA/.test(upper)) category = 'combustivel';
-        else if (/HOTEL|POUSADA|HOSPEDAGEM|DIARIA/.test(upper)) category = 'hotel';
-        else if (/LAVA|DUCHA|HIGIENIZACAO/.test(upper)) category = 'lavagem';
-        else if (/OFICINA|BORRACHARIA|OLEO|PECAS|ALINHAMENTO/.test(upper)) category = 'manutencao';
-        else if (/AGROPECUARIA|FERRAGEM|EPI|TRADO|TRENA/.test(upper)) category = 'ferramenta';
-
-        // 4. Cidade
-        const city = normalizeCityName(upper);
-
-        const desc = category === 'pedagio'
-          ? (upper.includes('INTERVIAS') ? 'Pedágio Intervias' : upper.includes('ROTA DO OESTE') ? 'Pedágio Nova Rota do Oeste' : 'Pedágio Rodoviário')
-          : (lines.find(l => l.length > 4 && !/CNPJ|CPF|CHAVE|DATA|REGISTRO|VIA CLIENTE/.test(l.toUpperCase())) || 'Nota Fiscal (Conferir)');
-
-        return normalizeReceiptData({
-          description: desc,
-          amount: bestAmount,
-          date: extractedDate,
-          category: category,
-          city: city,
-          notes: 'Lido offline — confira valor/descrição se necessário'
-        }, 'Nota Fiscal (Conferir)', 'Lido offline — confira valor/descrição se necessário');
-      }
-
-      // =======================================================================
-      // MOTOR PRINCIPAL GEMINI (1 CHAMADA POR NOTA + SEM DESPERDÍCIO DE COTA)
-      // =======================================================================
-      async function analyzeReceiptWithGemini(base64DataUrl, customApiKey = "") {
-        const apiKey = (customApiKey || "").trim();
-        if (!apiKey) {
-          throw new Error("NO_API_KEY");
-        }
-
-        const base64Clean = base64DataUrl.split(',')[1];
-        const mimeType = base64DataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
-
-        const prompt = `Você é um assistente contábil especialista em despesas de viagem de Consultores Agrônomos no Norte de Mato Grosso, Brasil.
-Analise esta foto de nota fiscal, cupom fiscal, recibo de pedágio, posto de combustível, hotel ou restaurante.
-Extraia com precisão:
-1. "description": Nome do estabelecimento e breve resumo do item principal (ex: "Posto Ipiranga - Diesel S10", "Hotel Fazenda", "Pedágio Intervias").
-2. "amount": Valor total numérico da nota em Reais (apenas número, ex: 14.00 ou 145.50). Se houver desconto ou impostos informativos (CBS/IBS/ISS), pegue o valor principal pago pelo cliente.
-3. "date": Data da emissão no formato YYYY-MM-DD. Se não estiver legível, retorne a data de hoje (${new Date().toISOString().split('T')[0]}).
-4. "category": Classifique OBRIGATORIAMENTE em um destes IDs exatos:
-   - "combustivel" (postos, gasolina, diesel, etanol, arla)
-   - "hotel" (hotéis, pousadas, hospedagem)
-   - "pedagio" (praças de pedágio, sem parar, tickets de rodovia)
-   - "alimentacao" (restaurantes, lanchonetes, padarias, refeições individuais)
-   - "acao_produtor" (almoços/jantares com clientes/produtores, cafés, brindes ou eventos em fazenda)
-   - "ferramenta" (agropecuárias, ferragens, EPIs, trenas, trados, lupas, amostras)
-   - "lavagem" (lava-jato, ducha, limpeza de caminhonete/carro)
-   - "manutencao" (oficinas, borracharia, troca de óleo, peças, alinhamento)
-5. "city": Identifique o município onde a nota foi emitida. Se corresponder a uma destas cidades de Mato Grosso, retorne o nome exato da lista:
-   "Nova Ubiratã - MT", "Tapurah - MT", "Sinop - MT", "Marcelândia - MT", "Vera - MT", "Feliz Natal - MT", "Santa Carmem - MT", "Juara - MT", "Ipiranga do Norte - MT", "Itaúba - MT", "Sorriso - MT", "Lucas do Rio Verde - MT".
-   Se for outra cidade identificável no cupom, retorne no formato "Cidade - UF". Se não for possível identificar, retorne "Outros".
-6. "notes": Observação útil extraída do cupom (ex: praça, CNPJ, litros abastecidos, placa, se visível).`;
-
-        const payload = {
-          contents: [
-            {
-              role: "user",
-              parts: [
-                { text: prompt },
-                {
-                  inlineData: {
-                    mimeType: mimeType,
-                    data: base64Clean
-                  }
-                }
-              ]
-            }
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                description: { type: "STRING" },
-                amount: { type: "NUMBER" },
-                date: { type: "STRING" },
-                category: { type: "STRING" },
-                city: { type: "STRING" },
-                notes: { type: "STRING" }
-              },
-              required: ["description", "amount", "date", "category", "city"]
-            }
-          }
-        };
-
-        const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
-        let lastError = null;
-
-        for (let m = 0; m < models.length; m++) {
-          const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + models[m] + ":generateContent";
-          try {
-            const response = await fetch(apiUrl, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-goog-api-key': apiKey
-              },
-              body: JSON.stringify(payload)
-            });
-
-            if (!response.ok) {
-              const errJson = await response.json().catch(() => null);
-              const errMsg = errJson?.error?.message || ('HTTP ' + response.status);
-              const err = new Error(errMsg);
-              err.status = response.status;
-              throw err;
-            }
-
-            const result = await response.json();
-            const textResponse = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!textResponse) throw new Error('Resposta vazia da IA');
-
-            const parsed = JSON.parse(textResponse);
-            return normalizeReceiptData(parsed, 'Nota Fiscal Escaneada', '');
-          } catch (err) {
-            lastError = err;
-            // Só tenta o próximo modelo se o atual não existir (404). Para 429 (cota) ou 400/403, para na hora e não gasta mais cota!
-            if (err && err.status && err.status !== 404) {
-              break;
-            }
-          }
-        }
-
-        throw lastError || new Error('Falha na leitura da IA');
-      }
-
-      // =======================================================================
-      // COMPONENTE PRINCIPAL
-      // =======================================================================
       function App() {
         const [expenses, setExpenses] = useState([]);
 
@@ -456,8 +471,9 @@ Extraia com precisão:
           try { return localStorage.getItem('agro_reembolso_gemini_key_v1') || ''; } catch { return ''; }
         });
 
-        const [selectedYear, setSelectedYear] = useState('2026');
-        const [selectedMonth, setSelectedMonth] = useState('11');
+        const currentDateObj = new Date();
+        const [selectedYear, setSelectedYear] = useState(String(currentDateObj.getFullYear()));
+        const [selectedMonth, setSelectedMonth] = useState(String(currentDateObj.getMonth() + 1).padStart(2, '0'));
         const [paymentFilter, setPaymentFilter] = useState('ALL');
         const [categoryFilter, setCategoryFilter] = useState('ALL');
         const [cityFilter, setCityFilter] = useState('ALL');
@@ -495,23 +511,12 @@ Extraia com precisão:
         const batchInputRef = useRef(null);
         const importBackupRef = useRef(null);
 
+        // Carrega os dados salvos no IndexedDB
         useEffect(() => {
           (async () => {
             const dbItems = await AgroStorage.getAll();
             if (dbItems.length > 0) {
               setExpenses(dbItems);
-            } else {
-              try {
-                const legacy = localStorage.getItem('agro_reembolso_expenses_v2');
-                if (legacy) {
-                  const parsed = JSON.parse(legacy);
-                  const nonDemo = Array.isArray(parsed) ? parsed.filter(x => !x.isDemo) : [];
-                  if (nonDemo.length > 0) {
-                    await AgroStorage.putMany(nonDemo);
-                    setExpenses(nonDemo);
-                  }
-                }
-              } catch (e) {}
             }
           })();
         }, []);
@@ -521,11 +526,11 @@ Extraia com precisão:
         }, [customCities]);
 
         useEffect(() => {
-          localStorage.setItem('agro_reembolso_closures_v1', JSON.stringify(closureStatus));
+          try { localStorage.setItem('agro_reembolso_closures_v1', JSON.stringify(closureStatus)); } catch (e) {}
         }, [closureStatus]);
 
         useEffect(() => {
-          localStorage.setItem('agro_reembolso_profile_v1', JSON.stringify(consultantInfo));
+          try { localStorage.setItem('agro_reembolso_profile_v1', JSON.stringify(consultantInfo)); } catch (e) {}
         }, [consultantInfo]);
 
         useEffect(() => {
@@ -537,6 +542,7 @@ Extraia com precisão:
           setTimeout(() => setToast(null), 5000);
         };
 
+        // Valida a chave sem gastar nenhuma cota de leitura
         const handleTestGeminiKey = async () => {
           const key = geminiApiKey.trim();
           if (!key) {
@@ -544,7 +550,7 @@ Extraia com precisão:
             return;
           }
           if (!key.startsWith('AIza') || key.length < 25) {
-            setApiTestResult({ ok: false, msg: 'Formato de chave inválido. Confira se copiou a chave completa (AIza...).' });
+            setApiTestResult({ ok: false, msg: 'Formato inválido. Copie a chave completa que começa com AIza...' });
             return;
           }
           setIsTestingApi(true);
@@ -558,7 +564,7 @@ Extraia com precisão:
               setApiTestResult({ ok: false, msg: (data && data.error && data.error.message) ? data.error.message : 'Erro HTTP ' + resp.status });
             }
           } catch (e) {
-            setApiTestResult({ ok: false, msg: 'Sem conexão com o Google.' });
+            setApiTestResult({ ok: false, msg: 'Sem conexão com a internet no celular.' });
           } finally {
             setIsTestingApi(false);
           }
@@ -719,8 +725,10 @@ Extraia com precisão:
             } catch (aiErr) {
               extracted = await analyzeReceiptFallbackLocal(compressedBase64);
               usedFallback = true;
-              const detail = aiErr && aiErr.message ? aiErr.message.slice(0, 80) : 'Erro na chave';
-              showToast('Chave IA falhou (' + detail + '). Usado leitor local — confira o valor!', 'warning');
+              const detail = aiErr && aiErr.message === 'NO_API_KEY'
+                ? 'Sem chave configurada'
+                : (aiErr && aiErr.message ? aiErr.message.slice(0, 70) : 'Erro na API');
+              showToast('IA Gemini indisponível (' + detail + '). Usado leitor offline — confira os dados!', 'warning');
             }
 
             const matchedCity = allCitiesList.find(
@@ -776,8 +784,7 @@ Extraia com precisão:
               city: finalCity,
               paymentMethod: formData.paymentMethod,
               notes: formData.notes.trim(),
-              receiptImage: formData.receiptImage,
-              isDemo: false
+              receiptImage: formData.receiptImage
             };
             await AgroStorage.put(updated);
             setExpenses(prev => prev.map(item => item.id === editingExpenseId ? updated : item));
@@ -796,8 +803,7 @@ Extraia com precisão:
             city: finalCity,
             paymentMethod: formData.paymentMethod,
             notes: formData.notes.trim(),
-            receiptImage: formData.receiptImage,
-            isDemo: false
+            receiptImage: formData.receiptImage
           };
 
           await AgroStorage.put(newExpense);
@@ -815,7 +821,6 @@ Extraia com precisão:
           showToast('Lançamento removido.');
         };
 
-        // Lote blindado: NUNCA descarta nenhuma foto! Se a API Gemini falhar, lê localmente e salva a foto na lista
         const handleBatchFilesSelected = async (e) => {
           const files = Array.from(e.target.files || []).slice(0, 150);
           if (files.length === 0) return;
@@ -852,8 +857,7 @@ Extraia com precisão:
                 city: finalCity,
                 paymentMethod: batchPaymentMethod,
                 notes: extracted.notes || '',
-                receiptImage: compressedBase64,
-                isDemo: false
+                receiptImage: compressedBase64
               };
 
               await AgroStorage.put(newExpense);
@@ -863,6 +867,9 @@ Extraia com precisão:
               errCount += 1;
             }
             setBatchStatus({ running: true, total: files.length, done: i + 1, success: okCount, failed: errCount });
+            if (i < files.length - 1) {
+              await new Promise(r => setTimeout(r, 4000));
+            }
           }
 
           setBatchStatus(prev => ({ ...prev, running: false }));
@@ -962,7 +969,7 @@ Extraia com precisão:
           a.download = 'Backup_AgroReembolso_' + new Date().toISOString().split('T')[0] + '.json';
           a.click();
           URL.revokeObjectURL(url);
-          showToast('Arquivo de backup baixado! Você pode importá-lo no notebook.');
+          showToast('Arquivo de backup baixado com sucesso!');
         };
 
         const handleImportBackupJSON = (e) => {
@@ -1012,40 +1019,37 @@ Extraia com precisão:
           showToast(labels[next]);
         };
 
-        // =====================================================================
-        // RENDERIZAÇÃO DA INTERFACE
-        // =====================================================================
         return h('div', { className: 'min-h-screen bg-slate-50 text-slate-800 font-sans pb-24 md:pb-12' },
 
-          // Toast
+          // Toast de Notificação
           toast && h('div', {
-            className: 'fixed top-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all ' +
+            className: 'fixed top-4 right-4 left-4 sm:left-auto z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-sm font-medium transition-all ' +
               (toast.type === 'error' ? 'bg-red-600 text-white border-red-700' : toast.type === 'warning' ? 'bg-amber-500 text-white border-amber-600' : 'bg-emerald-800 text-white border-emerald-700')
           },
             h(Icon, { name: toast.type === 'error' || toast.type === 'warning' ? 'alert-circle' : 'check-circle-2', className: 'w-5 h-5 shrink-0' }),
             h('span', null, toast.message)
           ),
 
-          // CABEÇALHO
+          // CABEÇALHO ALINHADO PARA CELULAR
           h('header', { className: 'bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white shadow-lg sticky top-0 z-30' },
             h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5' },
-              h('div', { className: 'flex flex-col md:flex-row md:items-center md:justify-between gap-3.5' },
-                h('div', { className: 'flex items-center justify-between gap-3 min-w-0' },
-                  h('div', { className: 'flex items-center gap-3 min-w-0' },
-                    h('div', { className: 'bg-emerald-500/20 border border-emerald-400/30 p-2.5 rounded-xl backdrop-blur-sm shrink-0' },
-                      h(Icon, { name: 'sprout', className: 'w-6 h-6 sm:w-7 sm:h-7 text-emerald-300' })
+              h('div', { className: 'flex flex-col md:flex-row md:items-center md:justify-between gap-3' },
+                h('div', { className: 'flex items-center justify-between gap-2 min-w-0' },
+                  h('div', { className: 'flex items-center gap-2.5 min-w-0' },
+                    h('div', { className: 'bg-emerald-500/20 border border-emerald-400/30 p-2 rounded-xl backdrop-blur-sm shrink-0' },
+                      h(Icon, { name: 'sprout', className: 'w-6 h-6 text-emerald-300' })
                     ),
                     h('div', { className: 'min-w-0' },
-                      h('div', { className: 'flex items-center gap-2 flex-wrap' },
-                        h('h1', { className: 'text-lg sm:text-2xl font-bold tracking-tight text-white leading-tight' },
+                      h('div', { className: 'flex items-center gap-2' },
+                        h('h1', { className: 'text-lg sm:text-2xl font-bold tracking-tight text-white truncate' },
                           'AgroReembolso ', h('span', { className: 'text-emerald-300 font-extrabold' }, 'Pro')
                         ),
                         h('span', { className: 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-200 border border-emerald-400/30 shrink-0' },
-                          'v5.0 Blindado'
+                          'v6.0 Limpo'
                         )
                       ),
                       h('p', { className: 'text-xs text-emerald-100/80 truncate' },
-                        'Leitor de Notas IA • Roteiro Norte MT • Fechamento Mensal'
+                        'Leitor IA Celular • Roteiro Norte MT • Reembolso'
                       )
                     )
                   ),
@@ -1056,13 +1060,13 @@ Extraia com precisão:
                   }, h(Icon, { name: 'camera', className: 'w-4 h-4 shrink-0' }), h('span', null, 'Escanear'))
                 ),
 
-                h('div', { className: 'flex flex-wrap items-center gap-2 sm:gap-2.5' },
+                h('div', { className: 'flex flex-wrap items-center gap-2' },
                   h('div', { className: 'flex items-center bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-2.5 py-1.5' },
-                    h(Icon, { name: 'calendar', className: 'w-4 h-4 text-emerald-300 mr-2 shrink-0' }),
+                    h(Icon, { name: 'calendar', className: 'w-4 h-4 text-emerald-300 mr-1.5 shrink-0' }),
                     h('select', {
                       value: selectedMonth,
                       onChange: (e) => setSelectedMonth(e.target.value),
-                      className: 'bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer'
+                      className: 'bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none cursor-pointer'
                     },
                       h('option', { value: 'ALL', className: 'text-slate-900' }, 'Ano Todo'),
                       MONTHS.map(m => h('option', { key: m.value, value: m.value, className: 'text-slate-900' }, m.label))
@@ -1073,37 +1077,37 @@ Extraia com precisão:
                     h('select', {
                       value: selectedYear,
                       onChange: (e) => setSelectedYear(e.target.value),
-                      className: 'bg-transparent text-sm font-semibold text-white focus:outline-none cursor-pointer'
+                      className: 'bg-transparent text-xs sm:text-sm font-semibold text-white focus:outline-none cursor-pointer'
                     },
                       availableYears.map(yr => h('option', { key: yr, value: yr, className: 'text-slate-900' }, yr)),
-                      h('option', { value: 'ALL', className: 'text-slate-900' }, 'Todos os Anos')
+                      h('option', { value: 'ALL', className: 'text-slate-900' }, 'Todos')
                     )
                   ),
 
                   h('button', {
                     onClick: () => handleOpenNewModal(false),
-                    className: 'hidden md:flex items-center gap-2 bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold px-4 py-2 rounded-xl shadow-md transition-all cursor-pointer'
+                    className: 'hidden md:flex items-center gap-2 bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold px-4 py-2 rounded-xl shadow-md transition-all cursor-pointer text-sm'
                   }, h(Icon, { name: 'camera', className: 'w-4 h-4' }), h('span', null, 'Escanear Nota (IA)')),
 
                   h('button', {
                     onClick: () => setIsBatchModalOpen(true),
-                    className: 'flex items-center gap-1.5 bg-emerald-800/80 hover:bg-emerald-700 text-white border border-emerald-500/40 font-semibold px-3 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer'
-                  }, h(Icon, { name: 'layers', className: 'w-4 h-4 text-emerald-300' }), h('span', null, 'Lote (150)')),
+                    className: 'flex items-center gap-1.5 bg-emerald-800/80 hover:bg-emerald-700 text-white border border-emerald-500/40 font-semibold px-3 py-1.5 sm:py-2 rounded-xl text-xs transition-all cursor-pointer'
+                  }, h(Icon, { name: 'layers', className: 'w-3.5 h-3.5 text-emerald-300' }), h('span', null, 'Lote (150)')),
 
                   h('button', {
                     onClick: () => setIsClosingModalOpen(true),
-                    className: 'flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold px-3.5 py-2 rounded-xl text-xs sm:text-sm transition-all cursor-pointer'
-                  }, h(Icon, { name: 'file-spreadsheet', className: 'w-4 h-4 text-emerald-300' }), h('span', null, 'Fechar Mês')),
+                    className: 'flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold px-3 py-1.5 sm:py-2 rounded-xl text-xs transition-all cursor-pointer'
+                  }, h(Icon, { name: 'file-spreadsheet', className: 'w-3.5 h-3.5 text-emerald-300' }), h('span', null, 'Fechar Mês')),
 
                   h('button', {
                     onClick: () => setIsSettingsModalOpen(true),
-                    title: 'Configurar Chave API do Gemini, Backup e Perfil',
-                    className: 'flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold p-2 rounded-xl text-sm transition-all cursor-pointer'
+                    title: 'Configurar Chave API e Backup',
+                    className: 'flex items-center gap-1 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-semibold p-2 rounded-xl text-sm transition-all cursor-pointer ml-auto md:ml-0'
                   },
                     h(Icon, { name: 'settings', className: 'w-4 h-4 text-emerald-300' }),
                     geminiApiKey
-                      ? h('span', { className: 'w-2 h-2 rounded-full bg-emerald-400', title: 'Chave API configurada' })
-                      : h('span', { className: 'w-2 h-2 rounded-full bg-amber-400', title: 'Configure sua Chave API' })
+                      ? h('span', { className: 'w-2 h-2 rounded-full bg-emerald-400' })
+                      : h('span', { className: 'w-2 h-2 rounded-full bg-amber-400' })
                   )
                 )
               )
@@ -1111,14 +1115,14 @@ Extraia com precisão:
           ),
 
           // CONTEÚDO PRINCIPAL
-          h('main', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6' },
+          h('main', { className: 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-5' },
 
             !geminiApiKey && h('div', { className: 'bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3' },
               h('div', { className: 'flex items-start gap-3' },
                 h(Icon, { name: 'key', className: 'w-5 h-5 text-amber-600 shrink-0 mt-0.5' }),
                 h('div', null,
                   h('div', { className: 'text-sm font-bold text-amber-950' }, 'Configure sua Chave API do Google Gemini'),
-                  h('div', { className: 'text-xs text-amber-800' }, 'Toque no botão ao lado para colar e testar sua chave do Google AI Studio.')
+                  h('div', { className: 'text-xs text-amber-800' }, 'Toque no botão ao lado para colar sua chave e testar sem gastar cota.')
                 )
               ),
               h('button', {
@@ -1127,44 +1131,44 @@ Extraia com precisão:
               }, 'Configurar Chave API')
             ),
 
-            // CARDS KPI
-            h('section', { className: 'grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6' },
-              h('div', { className: 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-6 shadow-md border border-emerald-500/40 relative overflow-hidden' },
-                h('div', { className: 'flex items-center justify-between mb-2' },
-                  h('span', { className: 'text-xs font-bold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-lg' }, 'A Receber de Volta (Reembolso)'),
+            // CARDS DE RESUMO (REEMBOLSO VS CARTÃO EMPRESA)
+            h('section', { className: 'grid grid-cols-1 md:grid-cols-3 gap-4' },
+              h('div', { className: 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-5 shadow-md border border-emerald-500/40' },
+                h('div', { className: 'flex items-center justify-between mb-1.5' },
+                  h('span', { className: 'text-[11px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-lg' }, 'A Receber de Volta (Reembolso)'),
                   h(Icon, { name: 'credit-card', className: 'w-5 h-5 text-emerald-200' })
                 ),
-                h('div', { className: 'text-3xl sm:text-4xl font-extrabold tracking-tight my-2' }, formatCurrency(totals.pessoal)),
-                h('p', { className: 'text-xs sm:text-sm text-emerald-100 flex items-center justify-between' },
+                h('div', { className: 'text-3xl font-extrabold tracking-tight my-1.5' }, formatCurrency(totals.pessoal)),
+                h('p', { className: 'text-xs text-emerald-100 flex items-center justify-between' },
                   h('span', null, 'Pago no seu ', h('strong', null, 'Cartão Pessoal'), ' (' + totals.pessoalCount + ' notas)'),
                   (selectedMonth !== 'ALL' && selectedYear !== 'ALL') && h('button', {
                     onClick: cycleClosureStatus,
-                    className: 'ml-2 px-2 py-0.5 rounded-md text-xs font-bold uppercase cursor-pointer transition-all ' +
+                    className: 'ml-2 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase cursor-pointer ' +
                       (currentMonthStatus === 'pago' ? 'bg-lime-300 text-emerald-950' : currentMonthStatus === 'enviado' ? 'bg-amber-300 text-amber-950' : 'bg-white/20 text-white')
                   }, currentMonthStatus === 'pago' ? '✓ Reembolsado' : currentMonthStatus === 'enviado' ? '⏳ Solicitado' : 'Em Aberto')
                 )
               ),
 
-              h('div', { className: 'bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between' },
+              h('div', { className: 'bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between' },
                 h('div', null,
-                  h('div', { className: 'flex items-center justify-between mb-2' },
-                    h('span', { className: 'text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg' }, 'Cartão Empresa (Corporativo)'),
+                  h('div', { className: 'flex items-center justify-between mb-1.5' },
+                    h('span', { className: 'text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg' }, 'Cartão Empresa (Corporativo)'),
                     h(Icon, { name: 'briefcase', className: 'w-5 h-5 text-slate-500' })
                   ),
-                  h('div', { className: 'text-2xl sm:text-3xl font-extrabold text-slate-800 my-2' }, formatCurrency(totals.empresa))
+                  h('div', { className: 'text-2xl font-extrabold text-slate-800 my-1.5' }, formatCurrency(totals.empresa))
                 ),
-                h('p', { className: 'text-xs sm:text-sm text-slate-500' }, 'Gastos diretos na conta/cartão da empresa (apenas prestação de contas)')
+                h('p', { className: 'text-xs text-slate-500' }, 'Gastos diretos na conta/cartão da empresa')
               ),
 
-              h('div', { className: 'bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col justify-between' },
+              h('div', { className: 'bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between' },
                 h('div', null,
-                  h('div', { className: 'flex items-center justify-between mb-2' },
-                    h('span', { className: 'text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg' }, 'Custo Total (' + selectedPeriodTitle + ')'),
+                  h('div', { className: 'flex items-center justify-between mb-1.5' },
+                    h('span', { className: 'text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg' }, 'Custo Total (' + selectedPeriodTitle + ')'),
                     h(Icon, { name: 'trending-up', className: 'w-5 h-5 text-amber-600' })
                   ),
-                  h('div', { className: 'text-2xl sm:text-3xl font-extrabold text-slate-800 my-2' }, formatCurrency(totals.geral))
+                  h('div', { className: 'text-2xl font-extrabold text-slate-800 my-1.5' }, formatCurrency(totals.geral))
                 ),
-                h('div', { className: 'text-xs sm:text-sm text-slate-500 flex items-center justify-between' },
+                h('div', { className: 'text-xs text-slate-500 flex items-center justify-between' },
                   h('span', null, totals.count + ' comprovantes no período'),
                   h('span', { className: 'font-semibold text-emerald-700' }, totals.geral > 0 ? Math.round((totals.pessoal / totals.geral) * 100) + '% seu cartão' : '0%')
                 )
@@ -1172,9 +1176,9 @@ Extraia com precisão:
             ),
 
             // CATEGORIAS & ANO A ANO
-            h('section', { className: 'grid grid-cols-1 lg:grid-cols-12 gap-6' },
-              h('div', { className: 'lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200' },
-                h('h3', { className: 'text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2 mb-3' },
+            h('section', { className: 'grid grid-cols-1 lg:grid-cols-12 gap-5' },
+              h('div', { className: 'lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200' },
+                h('h3', { className: 'text-base font-bold text-slate-800 flex items-center gap-2 mb-3' },
                   h(Icon, { name: 'pie-chart', className: 'w-5 h-5 text-emerald-600' }),
                   h('span', null, 'Despesas por Categoria (' + selectedPeriodTitle + ')')
                 ),
@@ -1196,12 +1200,12 @@ Extraia com precisão:
                         );
                       })
                     )
-                  : h('div', { className: 'py-8 text-center text-xs text-slate-400' }, 'Sem despesas registradas neste período.')
+                  : h('div', { className: 'py-6 text-center text-xs text-slate-400' }, 'Sem despesas registradas neste período.')
               ),
 
-              h('div', { className: 'lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200 flex flex-col justify-between' },
+              h('div', { className: 'lg:col-span-5 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between' },
                 h('div', null,
-                  h('h3', { className: 'text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2 mb-3' },
+                  h('h3', { className: 'text-base font-bold text-slate-800 flex items-center gap-2 mb-3' },
                     h(Icon, { name: 'calendar', className: 'w-5 h-5 text-emerald-600' }),
                     h('span', null, 'Comparativo Ano a Ano')
                   ),
@@ -1219,7 +1223,7 @@ Extraia com precisão:
                 ),
 
                 h('div', { className: 'mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2' },
-                  h('span', { className: 'text-xs text-slate-500' }, 'Salvar backup das notas do celular:'),
+                  h('span', { className: 'text-xs text-slate-500' }, 'Cópia de segurança no celular:'),
                   h('button', {
                     onClick: handleExportBackupJSON,
                     className: 'inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer'
@@ -1228,15 +1232,15 @@ Extraia com precisão:
               )
             ),
 
-            // GASTOS POR CIDADE / ROTA
-            h('section', { className: 'bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200' },
-              h('div', { className: 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4' },
+            // GASTOS POR CIDADE / ROTA NORTE MT
+            h('section', { className: 'bg-white rounded-2xl p-5 shadow-sm border border-slate-200' },
+              h('div', { className: 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3' },
                 h('div', null,
-                  h('h3', { className: 'text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2' },
+                  h('h3', { className: 'text-base font-bold text-slate-800 flex items-center gap-2' },
                     h(Icon, { name: 'map-pin', className: 'w-5 h-5 text-emerald-600' }),
                     h('span', null, 'Gastos por Cidade / Rota (' + selectedPeriodTitle + ')')
                   ),
-                  h('p', { className: 'text-xs text-slate-500' }, 'Clique em uma cidade para filtrar as notas fiscais daquele município')
+                  h('p', { className: 'text-xs text-slate-500' }, 'Toque em uma cidade para filtrar as notas daquele município')
                 ),
                 cityFilter !== 'ALL' && h('button', {
                   onClick: () => setCityFilter('ALL'),
@@ -1269,21 +1273,21 @@ Extraia com precisão:
                       );
                     })
                   )
-                : h('div', { className: 'text-center py-6 text-xs text-slate-400' }, 'Nenhuma cidade registrada no período selecionado.')
+                : h('div', { className: 'text-center py-5 text-xs text-slate-400' }, 'Nenhuma cidade registrada no período selecionado.')
             ),
 
             // LISTA DE DESPESAS
             h('section', { className: 'bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden' },
-              h('div', { className: 'p-5 sm:p-6 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4' },
+              h('div', { className: 'p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3' },
                 h('div', null,
-                  h('h3', { className: 'text-lg font-bold text-slate-800' }, 'Notas e Recibos Lançados (' + filteredExpenses.length + ')'),
-                  h('p', { className: 'text-xs text-slate-500' }, 'Clique no olho 👁️ para ver a foto ou no lápis ✏️ para editar')
+                  h('h3', { className: 'text-base sm:text-lg font-bold text-slate-800' }, 'Notas e Recibos Lançados (' + filteredExpenses.length + ')'),
+                  h('p', { className: 'text-xs text-slate-500' }, 'Toque no olho 👁️ para ver a foto ou no lápis ✏️ para editar')
                 ),
                 h('div', { className: 'flex flex-wrap items-center gap-2' },
                   h('div', { className: 'inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200' },
-                    h('button', { onClick: () => setPaymentFilter('ALL'), className: 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' + (paymentFilter === 'ALL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600') }, 'Todos'),
-                    h('button', { onClick: () => setPaymentFilter('pessoal'), className: 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' + (paymentFilter === 'pessoal' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600') }, 'Cartão Pessoal'),
-                    h('button', { onClick: () => setPaymentFilter('empresa'), className: 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' + (paymentFilter === 'empresa' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600') }, 'Cartão Empresa')
+                    h('button', { onClick: () => setPaymentFilter('ALL'), className: 'px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' + (paymentFilter === 'ALL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600') }, 'Todos'),
+                    h('button', { onClick: () => setPaymentFilter('pessoal'), className: 'px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' + (paymentFilter === 'pessoal' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600') }, 'Cartão Pessoal'),
+                    h('button', { onClick: () => setPaymentFilter('empresa'), className: 'px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' + (paymentFilter === 'empresa' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600') }, 'Cartão Empresa')
                   ),
                   h('select', {
                     value: cityFilter,
@@ -1305,12 +1309,12 @@ Extraia com precisão:
               ),
 
               filteredExpenses.length === 0
-                ? h('div', { className: 'p-12 text-center' },
-                    h('div', { className: 'w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3' },
-                      h(Icon, { name: 'camera', className: 'w-8 h-8' })
+                ? h('div', { className: 'p-10 text-center' },
+                    h('div', { className: 'w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3' },
+                      h(Icon, { name: 'camera', className: 'w-7 h-7' })
                     ),
                     h('h4', { className: 'text-base font-bold text-slate-800' }, 'Nenhuma despesa encontrada'),
-                    h('p', { className: 'text-sm text-slate-500 max-w-md mx-auto mt-1 mb-4' }, 'Escaneie uma nota com a câmera ou importe várias fotos da galeria.'),
+                    h('p', { className: 'text-xs sm:text-sm text-slate-500 max-w-md mx-auto mt-1 mb-4' }, 'Toque em "Foto da Nota (IA)" abaixo para escanear com a câmera do celular.'),
                     h('button', {
                       onClick: () => handleOpenNewModal(false),
                       className: 'inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm cursor-pointer'
@@ -1320,9 +1324,9 @@ Extraia com precisão:
                     filteredExpenses.map(expense => {
                       const catObj = CATEGORIES.find(c => c.id === expense.category) || CATEGORIES[0];
                       const isPessoal = expense.paymentMethod === 'pessoal';
-                      return h('div', { key: expense.id, className: 'p-4 sm:px-6 hover:bg-slate-50/80 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4' },
-                        h('div', { className: 'flex items-start sm:items-center gap-3.5 min-w-0' },
-                          h('div', { className: 'p-3 rounded-xl border shrink-0 ' + catObj.bg }, h(Icon, { name: catObj.icon, className: 'w-5 h-5' })),
+                      return h('div', { key: expense.id, className: 'p-4 sm:px-6 hover:bg-slate-50/80 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3' },
+                        h('div', { className: 'flex items-start sm:items-center gap-3 min-w-0' },
+                          h('div', { className: 'p-2.5 rounded-xl border shrink-0 ' + catObj.bg }, h(Icon, { name: catObj.icon, className: 'w-5 h-5' })),
                           h('div', { className: 'min-w-0 flex-1' },
                             h('div', { className: 'flex flex-wrap items-center gap-2' },
                               h('h4', { className: 'font-bold text-slate-900 text-sm sm:text-base truncate' }, expense.description),
@@ -1331,7 +1335,7 @@ Extraia com precisão:
                                   (isPessoal ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-700 border border-slate-200')
                               }, isPessoal ? 'Cartão Pessoal (Reembolsar)' : 'Cartão Empresa')
                             ),
-                            h('div', { className: 'flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1' },
+                            h('div', { className: 'flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 mt-1' },
                               h('span', null, formatDateBR(expense.date)),
                               h('span', null, '•'),
                               h('span', { className: 'font-semibold text-emerald-800' }, expense.city || 'Outros'),
@@ -1342,7 +1346,7 @@ Extraia com precisão:
                           )
                         ),
 
-                        h('div', { className: 'flex items-center justify-between sm:justify-end gap-4 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100' },
+                        h('div', { className: 'flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100' },
                           h('div', { className: 'text-left sm:text-right' },
                             h('div', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, formatCurrency(expense.amount)),
                             h('div', { className: 'text-[11px] font-medium text-slate-400' }, isPessoal ? 'Empresa te devolve' : 'Pago direto')
@@ -1350,7 +1354,7 @@ Extraia com precisão:
                           h('div', { className: 'flex items-center gap-1.5' },
                             expense.receiptImage && h('button', {
                               onClick: () => setPreviewReceipt(expense),
-                              title: 'Visualizar foto da nota fiscal',
+                              title: 'Visualizar foto da nota',
                               className: 'p-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer'
                             }, h(Icon, { name: 'eye', className: 'w-4 h-4' })),
                             h('button', {
@@ -1376,11 +1380,11 @@ Extraia com precisão:
             )
           ),
 
-          // BARRA FLUTUANTE MOBILE
+          // BARRA FLUTUANTE INFERIOR NO CELULAR
           h('div', { className: 'md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-4 py-3 flex items-center justify-around z-30 shadow-lg gap-2' },
             h('button', {
               onClick: () => handleOpenNewModal(true),
-              className: 'flex-1 flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold py-3 rounded-xl shadow active:scale-95 transition-all'
+              className: 'flex-1 flex items-center justify-center gap-2 bg-emerald-600 text-white font-bold py-3 rounded-xl shadow active:scale-95 transition-all text-sm'
             }, h(Icon, { name: 'camera', className: 'w-5 h-5' }), h('span', null, 'Foto da Nota (IA)')),
             h('button', {
               onClick: () => setIsBatchModalOpen(true),
@@ -1394,42 +1398,42 @@ Extraia com precisão:
 
           // MODAL 1: SCANNER DE NOTAS (IA) & NOVO / EDITAR LANÇAMENTO
           isAddModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
-            h('div', { className: 'bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8' },
-              h('div', { className: 'bg-emerald-900 text-white px-6 py-4 flex items-center justify-between' },
-                h('div', { className: 'flex items-center gap-2.5' },
+            h('div', { className: 'bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6' },
+              h('div', { className: 'bg-emerald-900 text-white px-5 py-4 flex items-center justify-between' },
+                h('div', { className: 'flex items-center gap-2' },
                   h(Icon, { name: 'camera', className: 'w-5 h-5 text-emerald-300' }),
-                  h('h3', { className: 'font-bold text-lg' }, editingExpenseId ? 'Editar Despesa' : 'Escanear Nota ou Lançar Despesa')
+                  h('h3', { className: 'font-bold text-base sm:text-lg' }, editingExpenseId ? 'Editar Despesa' : 'Escanear Nota ou Lançar Despesa')
                 ),
                 h('button', { onClick: () => { setIsAddModalOpen(false); setEditingExpenseId(null); }, className: 'text-emerald-200 hover:text-white p-1 rounded-lg cursor-pointer' },
                   h(Icon, { name: 'x', className: 'w-5 h-5' })
                 )
               ),
 
-              h('form', { onSubmit: handleSaveExpense, className: 'p-6 space-y-5 max-h-[82vh] overflow-y-auto' },
+              h('form', { onSubmit: handleSaveExpense, className: 'p-5 space-y-4 max-h-[82vh] overflow-y-auto' },
                 h('div', { className: 'bg-emerald-50/70 border-2 border-dashed border-emerald-300 rounded-2xl p-4 text-center' },
                   h('input', { ref: cameraInputRef, type: 'file', accept: 'image/*', capture: 'environment', onChange: handleFileSelected, className: 'hidden' }),
                   h('input', { ref: galleryInputRef, type: 'file', accept: 'image/*,.heic,.heif', onChange: handleFileSelected, className: 'hidden' }),
                   isScanning
-                    ? h('div', { className: 'py-6 flex flex-col items-center justify-center gap-2 text-emerald-800' },
-                        h('p', { className: 'font-bold text-sm' }, 'Lendo cupom fiscal com Inteligência Artificial...'),
-                        h('p', { className: 'text-xs text-emerald-600' }, 'Extraindo estabelecimento, valor, cidade, data e categoria')
+                    ? h('div', { className: 'py-5 flex flex-col items-center justify-center gap-1.5 text-emerald-800' },
+                        h('p', { className: 'font-bold text-sm' }, 'Lendo cupom fiscal no celular...'),
+                        h('p', { className: 'text-xs text-emerald-600' }, 'Extraindo valor, data, cidade e categoria')
                       )
                     : h('div', { className: 'space-y-3' },
                         formData.receiptImage
                           ? h('div', { className: 'relative inline-block' },
-                              h('img', { src: formData.receiptImage, alt: 'Nota escaneada', className: 'max-h-40 rounded-xl border border-emerald-300 shadow-sm mx-auto object-contain' }),
+                              h('img', { src: formData.receiptImage, alt: 'Nota escaneada', className: 'max-h-36 rounded-xl border border-emerald-300 shadow-sm mx-auto object-contain' }),
                               scanSuccess && h('span', { className: 'mt-2 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full' }, '✓ Dados preenchidos')
                             )
-                          : h('div', { className: 'py-1' },
-                              h('p', { className: 'text-sm font-bold text-emerald-950' }, 'Tire uma foto da nota ou envie o recibo'),
-                              h('p', { className: 'text-xs text-emerald-700 mt-0.5' }, 'A IA preenche automaticamente o valor, data, cidade e categoria para você')
+                          : h('div', null,
+                              h('p', { className: 'text-sm font-bold text-emerald-950' }, 'Tire foto da nota ou pegue da galeria'),
+                              h('p', { className: 'text-xs text-emerald-700 mt-0.5' }, 'A IA preenche automaticamente o valor, data, cidade e categoria')
                             ),
-                        h('div', { className: 'flex flex-wrap items-center justify-center gap-2.5 pt-1' },
+                        h('div', { className: 'flex flex-wrap items-center justify-center gap-2 pt-1' },
                           h('button', { type: 'button', onClick: () => cameraInputRef.current?.click(), className: 'inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm cursor-pointer' },
                             h(Icon, { name: 'camera', className: 'w-4 h-4' }), h('span', null, 'Tirar Foto Agora')
                           ),
                           h('button', { type: 'button', onClick: () => galleryInputRef.current?.click(), className: 'inline-flex items-center gap-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl cursor-pointer' },
-                            h(Icon, { name: 'upload', className: 'w-4 h-4' }), h('span', null, 'Escolher Arquivo / Galeria')
+                            h(Icon, { name: 'upload', className: 'w-4 h-4' }), h('span', null, 'Galeria do Celular')
                           )
                         )
                       )
@@ -1437,40 +1441,36 @@ Extraia com precisão:
 
                 h('div', null,
                   h('label', { className: 'block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2' }, 'Qual cartão foi usado no pagamento? *'),
-                  h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-3' },
+                  h('div', { className: 'grid grid-cols-2 gap-2.5' },
                     h('button', {
                       type: 'button',
                       onClick: () => setFormData({ ...formData, paymentMethod: 'pessoal' }),
-                      className: 'p-3.5 rounded-xl border-2 text-left transition-all flex items-start gap-3 cursor-pointer ' +
+                      className: 'p-3 rounded-xl border-2 text-left transition-all cursor-pointer ' +
                         (formData.paymentMethod === 'pessoal' ? 'border-emerald-600 bg-emerald-50/80 ring-2 ring-emerald-500/20' : 'border-slate-200')
                     },
-                      h('div', null,
-                        h('div', { className: 'font-bold text-sm text-slate-900' }, 'Meu Cartão Pessoal'),
-                        h('div', { className: 'text-[11px] font-semibold text-emerald-700' }, 'Empresa deve me reembolsar')
-                      )
+                      h('div', { className: 'font-bold text-xs sm:text-sm text-slate-900' }, 'Meu Cartão Pessoal'),
+                      h('div', { className: 'text-[11px] font-semibold text-emerald-700' }, 'Empresa me reembolsa')
                     ),
                     h('button', {
                       type: 'button',
                       onClick: () => setFormData({ ...formData, paymentMethod: 'empresa' }),
-                      className: 'p-3.5 rounded-xl border-2 text-left transition-all flex items-start gap-3 cursor-pointer ' +
+                      className: 'p-3 rounded-xl border-2 text-left transition-all cursor-pointer ' +
                         (formData.paymentMethod === 'empresa' ? 'border-slate-800 bg-slate-100 ring-2 ring-slate-800/20' : 'border-slate-200')
                     },
-                      h('div', null,
-                        h('div', { className: 'font-bold text-sm text-slate-900' }, 'Cartão da Empresa'),
-                        h('div', { className: 'text-[11px] text-slate-500' }, 'Corporativo (sem reembolso)')
-                      )
+                      h('div', { className: 'font-bold text-xs sm:text-sm text-slate-900' }, 'Cartão da Empresa'),
+                      h('div', { className: 'text-[11px] text-slate-500' }, 'Corporativo (sem reembolso)')
                     )
                   )
                 ),
 
-                h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-4' },
+                h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' },
                   h('div', null,
                     h('label', { className: 'block text-xs font-bold text-slate-700 mb-1' }, 'Valor Total da Nota (R$) *'),
                     h('input', {
-                      type: 'number', step: '0.01', min: '0.01', required: true, placeholder: '0,00',
+                      type: 'number', inputMode: 'decimal', step: '0.01', min: '0.01', required: true, placeholder: '0,00',
                       value: formData.amount,
                       onChange: (e) => setFormData({ ...formData, amount: e.target.value }),
-                      className: 'w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-extrabold text-slate-900'
+                      className: 'w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-400 bg-emerald-50/30 text-base font-extrabold text-slate-900 focus:outline-none focus:border-emerald-600'
                     })
                   ),
                   h('div', null,
@@ -1484,7 +1484,7 @@ Extraia com precisão:
                   )
                 ),
 
-                h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-4' },
+                h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-3.5' },
                   h('div', null,
                     h('label', { className: 'block text-xs font-bold text-slate-700 mb-1' }, 'Cidade / Município *'),
                     h('select', {
@@ -1522,7 +1522,7 @@ Extraia com precisão:
                       return h('button', {
                         key: cat.id, type: 'button',
                         onClick: () => setFormData({ ...formData, category: cat.id }),
-                        className: 'p-2.5 rounded-xl border text-left flex flex-col gap-1.5 transition-all cursor-pointer ' +
+                        className: 'p-2.5 rounded-xl border text-left flex flex-col gap-1 transition-all cursor-pointer ' +
                           (selected ? 'border-emerald-600 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-500' : 'border-slate-200 text-slate-700')
                       },
                         h(Icon, { name: cat.icon, className: 'w-4 h-4', style: { color: cat.color } }),
@@ -1560,7 +1560,7 @@ Extraia com precisão:
                 h('button', { onClick: () => !batchStatus.running && setIsBatchModalOpen(false), className: 'text-emerald-200 hover:text-white cursor-pointer' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
               ),
               h('div', { className: 'p-6 space-y-4' },
-                h('p', { className: 'text-xs text-slate-600' }, 'Selecione várias fotos da galeria de uma vez. Todas as fotos serão salvas e lidas automaticamente.'),
+                h('p', { className: 'text-xs text-slate-600' }, 'Selecione várias fotos da galeria do celular de uma vez. Todas as fotos ficam salvas com segurança.'),
                 h('div', { className: 'grid grid-cols-2 gap-2' },
                   h('button', { type: 'button', onClick: () => setBatchPaymentMethod('pessoal'), className: 'p-3 rounded-xl border-2 text-left text-xs font-bold cursor-pointer ' + (batchPaymentMethod === 'pessoal' ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200') }, 'Cartão Pessoal (Reembolsar)'),
                   h('button', { type: 'button', onClick: () => setBatchPaymentMethod('empresa'), className: 'p-3 rounded-xl border-2 text-left text-xs font-bold cursor-pointer ' + (batchPaymentMethod === 'empresa' ? 'border-slate-800 bg-slate-100' : 'border-slate-200') }, 'Cartão Empresa')
@@ -1588,31 +1588,31 @@ Extraia com precisão:
           // MODAL 2: FECHAMENTO DE MÊS
           isClosingModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
             h('div', { id: 'printable-report-area', className: 'bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6' },
-              h('div', { className: 'no-print bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3' },
+              h('div', { className: 'no-print bg-slate-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2' },
                 h('span', { className: 'font-bold text-base' }, 'Fechamento de Mês para Reembolso'),
                 h('div', { className: 'flex flex-wrap items-center gap-2' },
-                  h('button', { onClick: handleExportDossierHTML, className: 'bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs sm:text-sm font-extrabold px-3.5 py-2 rounded-xl cursor-pointer' }, 'Baixar Dossiê c/ Fotos'),
-                  h('button', { onClick: handleExportCSV, className: 'bg-slate-700 hover:bg-slate-600 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl cursor-pointer' }, 'Excel (CSV)'),
-                  h('button', { onClick: () => window.print(), className: 'bg-white hover:bg-slate-100 text-slate-900 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl cursor-pointer' }, 'Imprimir / PDF'),
-                  h('button', { onClick: () => setIsClosingModalOpen(false), className: 'p-2 text-slate-400 hover:text-white cursor-pointer' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
+                  h('button', { onClick: handleExportDossierHTML, className: 'bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-extrabold px-3 py-2 rounded-xl cursor-pointer' }, 'Baixar Dossiê c/ Fotos'),
+                  h('button', { onClick: handleExportCSV, className: 'bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer' }, 'Excel (CSV)'),
+                  h('button', { onClick: () => window.print(), className: 'bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer' }, 'Imprimir / PDF'),
+                  h('button', { onClick: () => setIsClosingModalOpen(false), className: 'p-1.5 text-slate-400 hover:text-white cursor-pointer' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
                 )
               ),
-              h('div', { className: 'p-6 sm:p-8 space-y-6 max-h-[82vh] overflow-y-auto' },
-                h('div', { className: 'flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b-2 border-slate-200' },
+              h('div', { className: 'p-5 sm:p-8 space-y-6 max-h-[82vh] overflow-y-auto' },
+                h('div', { className: 'flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b-2 border-slate-200' },
                   h('div', { className: 'space-y-2 flex-1' },
-                    h('div', { className: 'text-emerald-800 font-extrabold text-xl' }, '🌱 RELATÓRIO DE PRESTAÇÃO DE CONTAS E REEMBOLSO'),
+                    h('div', { className: 'text-emerald-800 font-extrabold text-lg sm:text-xl' }, '🌱 RELATÓRIO DE PRESTAÇÃO DE CONTAS E REEMBOLSO'),
                     h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs' },
                       h('div', null, h('span', { className: 'text-slate-400 block' }, 'Consultor:'), h('input', { type: 'text', value: consultantInfo.name, onChange: e => setConsultantInfo({ ...consultantInfo, name: e.target.value }), className: 'font-bold text-slate-800 border-b border-dashed border-slate-300 w-full' })),
                       h('div', null, h('span', { className: 'text-slate-400 block' }, 'Empresa:'), h('input', { type: 'text', value: consultantInfo.company, onChange: e => setConsultantInfo({ ...consultantInfo, company: e.target.value }), className: 'font-bold text-slate-800 border-b border-dashed border-slate-300 w-full' }))
                     )
                   ),
-                  h('div', { className: 'bg-slate-50 border border-slate-200 rounded-xl p-4 text-right' },
+                  h('div', { className: 'bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-right' },
                     h('div', { className: 'text-xs text-slate-500 uppercase font-bold' }, 'Período'),
-                    h('div', { className: 'text-lg font-extrabold text-slate-900' }, selectedPeriodTitle)
+                    h('div', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, selectedPeriodTitle)
                   )
                 ),
 
-                h('div', { className: 'grid grid-cols-1 sm:grid-cols-3 gap-4' },
+                h('div', { className: 'grid grid-cols-1 sm:grid-cols-3 gap-3.5' },
                   h('div', { className: 'bg-emerald-50 border-2 border-emerald-500 rounded-xl p-4' },
                     h('div', { className: 'text-xs font-bold uppercase text-emerald-800' }, '1. A Reembolsar (Cartão Pessoal)'),
                     h('div', { className: 'text-2xl font-extrabold text-emerald-900 mt-1' }, formatCurrency(totals.pessoal))
@@ -1674,7 +1674,7 @@ Extraia com precisão:
             )
           ),
 
-          // MODAL 4: CONFIGURAÇÕES (CHAVE API GEMINI + TESTE + BACKUP PARA NOTEBOOK)
+          // MODAL 4: CONFIGURAÇÕES (CHAVE API GEMINI + TESTE + BACKUP)
           isSettingsModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4' },
             h('div', { className: 'bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden' },
               h('div', { className: 'bg-slate-900 text-white px-6 py-4 flex items-center justify-between' },
@@ -1689,8 +1689,8 @@ Extraia com precisão:
 
               h('div', { className: 'p-6 space-y-4' },
                 h('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900 space-y-1' },
-                  h('p', { className: 'font-bold' }, 'Chave API do Google Gemini (Uso no Celular):'),
-                  h('p', null, 'Cole abaixo sua chave gerada no Google AI Studio e clique em "Testar Chave" para confirmar se está ativa no seu celular.')
+                  h('p', { className: 'font-bold' }, 'Chave API do Google Gemini (100% Celular):'),
+                  h('p', null, 'Cole abaixo sua chave do Google AI Studio e clique em "Testar Chave" (não gasta cota).')
                 ),
 
                 h('div', null,
@@ -1716,7 +1716,7 @@ Extraia com precisão:
                 ),
 
                 h('div', { className: 'bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2' },
-                  h('div', { className: 'text-xs font-bold text-slate-700' }, 'Segurança e Backup das Notas no Celular:'),
+                  h('div', { className: 'text-xs font-bold text-slate-700' }, 'Cópia de Segurança das Notas no Celular:'),
                   h('div', { className: 'grid grid-cols-2 gap-2' },
                     h('button', { type: 'button', onClick: handleExportBackupJSON, className: 'bg-slate-800 text-white text-xs font-bold py-2.5 rounded-xl cursor-pointer' }, 'Exportar Backup'),
                     h('button', { type: 'button', onClick: () => importBackupRef.current?.click(), className: 'bg-white border border-slate-300 text-slate-800 text-xs font-bold py-2.5 rounded-xl cursor-pointer' }, 'Importar Backup'),
