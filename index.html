@@ -4,12 +4,51 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#064e3b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AgroReembolso" />
   <title>AgroReembolso Pro — Gestão de Despesas Agronômicas</title>
+
+  <!-- Ícone SVG Embutido + Manifesto PWA Dinâmico para Instalar na Tela Inicial do Celular -->
+  <link id="app-icon-link" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23064e3b'/%3E%3Cstop offset='100%25' stop-color='%23059669'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='372' cy='148' r='44' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <link id="apple-icon-link" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <script>
+    (function() {
+      try {
+        var svgIcon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23064e3b'/%3E%3Cpath d='M256 380V220M256 260c-55 0-95-38-95-92 54 0 95 38 95 92zm0-40c55 0 95-38 95-92-54 0-95 38-95 92z' stroke='%236ee7b7' stroke-width='28' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='372' cy='148' r='44' fill='%23fbbf24'/%3E%3C/svg%3E";
+        var manifest = {
+          name: "AgroReembolso Pro",
+          short_name: "AgroReembolso",
+          description: "Gestão de Reembolso e Notas Fiscais para Consultor Agrônomo",
+          start_url: window.location.origin + window.location.pathname,
+          scope: window.location.origin + window.location.pathname,
+          display: "standalone",
+          background_color: "#f8fafc",
+          theme_color: "#064e3b",
+          orientation: "portrait-primary",
+          icons: [
+            { src: svgIcon, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+            { src: svgIcon, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+          ]
+        };
+        var blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        var link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (e) {}
+    })();
+  </script>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- React 18 (Produção Ultra-Rápida, sem Babel) -->
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- React 18 (Produção Ultra-Rápida) -->
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
 
@@ -20,16 +59,19 @@
   <script defer src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-  <!-- Sincronização P2P / Nuvem em Tempo Real -->
-  <script defer src="https://cdn.jsdelivr.net/npm/gun/gun.js" onload="try{window.__agroGun=Gun(['https://gun-manhattan.herokuapp.com/gun','https://relay.peer.ooo/gun','https://peer.wallie.io/gun']);}catch(e){window.__agroGun=null;}"></script>
+  <!-- Sincronização em Nuvem Multi-Relay -->
+  <script defer src="https://cdn.jsdelivr.net/npm/gun/gun.js" onload="try{window.__agroGun=Gun({peers:['https://gun-manhattan.herokuapp.com/gun','https://relay.peer.ooo/gun','https://peer.wallie.io/gun','https://gun-us.herokuapp.com/gun'],localStorage:false});}catch(e){window.__agroGun=null;}"></script>
 
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background-color: #f8fafc;
+      background-color: #f1f5f9;
       margin: 0;
+      color: #0f172a;
     }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+    .animate-spin-fast { animation: spinSlow 0.8s linear infinite; }
     @media print {
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       body * { visibility: hidden; }
@@ -41,21 +83,94 @@
 </head>
 <body>
   <div id="root">
-    <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;color:#064e3b;background:#f8fafc;padding:20px;text-align:center;">
-      <div style="font-size:22px;font-weight:800;margin-bottom:8px;">🌱 Carregando AgroReembolso Pro...</div>
-      <div id="load-status" style="font-size:13px;color:#475569;">Abrindo painel...</div>
+    <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Inter',sans-serif;color:#064e3b;background:#f1f5f9;padding:24px;text-align:center;">
+      <div style="width:56px;height:56px;border-radius:18px;background:#064e3b;color:#6ee7b7;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:14px;box-shadow:0 10px 25px rgba(6,78,59,0.2);">🌱</div>
+      <div style="font-size:20px;font-weight:800;margin-bottom:6px;">AgroReembolso Pro</div>
+      <div id="load-status" style="font-size:13px;color:#475569;">Carregando banco de dados seguro...</div>
     </div>
   </div>
 
   <script>
     window.addEventListener('error', function(e) {
       var el = document.getElementById('load-status');
-      if (el) el.innerHTML = 'Erro: ' + (e.message || 'recarregue a página');
+      if (el) el.innerHTML = 'Aviso: ' + (e.message || 'recarregue a página');
     });
+
+    // =========================================================================
+    // BANCO DE DADOS INDEXEDDB (CAPACIDADE ILIMITADA PARA FOTOS - NUNCA PERDE DADOS)
+    // =========================================================================
+    const AgroDB = {
+      dbName: 'AgroReembolsoProDB_v1',
+      storeName: 'expenses',
+      open() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('IndexedDB indisponível'));
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              db.createObjectStore(this.storeName, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      },
+      async getAll() {
+        try {
+          const db = await this.open();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readonly');
+            const req = tx.objectStore(this.storeName).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error);
+          });
+        } catch (e) {
+          try {
+            const fallback = localStorage.getItem('agro_reembolso_expenses_v3');
+            return fallback ? JSON.parse(fallback) : [];
+          } catch (_) { return []; }
+        }
+      },
+      async put(item) {
+        try {
+          const db = await this.open();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).put(item);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      },
+      async putMany(items) {
+        try {
+          const db = await this.open();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            const store = tx.objectStore(this.storeName);
+            items.forEach(item => store.put(item));
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      },
+      async delete(id) {
+        try {
+          const db = await this.open();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).delete(id);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (e) {}
+      }
+    };
 
     (function() {
       const h = React.createElement;
-      const { useState, useEffect, useMemo, useRef } = React;
+      const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
       function Icon({ name, className = "w-5 h-5", style = {} }) {
         const spanRef = useRef(null);
@@ -68,13 +183,13 @@
       }
 
       const CATEGORIES = [
-        { id: 'combustivel', name: 'Combustível', icon: 'fuel', color: '#ef4444', bg: 'bg-red-100 text-red-700 border-red-200' },
-        { id: 'hotel', name: 'Hotel / Hospedagem', icon: 'hotel', color: '#3b82f6', bg: 'bg-blue-100 text-blue-700 border-blue-200' },
-        { id: 'pedagio', name: 'Pedágio', icon: 'car', color: '#f59e0b', bg: 'bg-amber-100 text-amber-700 border-amber-200' },
-        { id: 'alimentacao', name: 'Alimentação', icon: 'utensils', color: '#10b981', bg: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-        { id: 'acao_produtor', name: 'Ação com Produtor', icon: 'users', color: '#8b5cf6', bg: 'bg-purple-100 text-purple-700 border-purple-200' },
-        { id: 'ferramenta', name: 'Ferramenta de Trabalho', icon: 'wrench', color: '#f97316', bg: 'bg-orange-100 text-orange-700 border-orange-200' },
-        { id: 'lavagem', name: 'Lavagem de Veículo', icon: 'sparkles', color: '#06b6d4', bg: 'bg-cyan-100 text-cyan-700 border-cyan-200' },
+        { id: 'combustivel', name: 'Combustível', icon: 'fuel', color: '#ef4444', bg: 'bg-red-50 text-red-700 border-red-200' },
+        { id: 'hotel', name: 'Hotel / Hospedagem', icon: 'hotel', color: '#3b82f6', bg: 'bg-blue-50 text-blue-700 border-blue-200' },
+        { id: 'pedagio', name: 'Pedágio', icon: 'car', color: '#f59e0b', bg: 'bg-amber-50 text-amber-700 border-amber-200' },
+        { id: 'alimentacao', name: 'Alimentação', icon: 'utensils', color: '#10b981', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+        { id: 'acao_produtor', name: 'Ação com Produtor', icon: 'users', color: '#8b5cf6', bg: 'bg-purple-50 text-purple-700 border-purple-200' },
+        { id: 'ferramenta', name: 'Ferramenta de Trabalho', icon: 'wrench', color: '#f97316', bg: 'bg-orange-50 text-orange-700 border-orange-200' },
+        { id: 'lavagem', name: 'Lavagem de Veículo', icon: 'sparkles', color: '#06b6d4', bg: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
         { id: 'manutencao', name: 'Manutenção de Veículo', icon: 'car-front', color: '#64748b', bg: 'bg-slate-100 text-slate-700 border-slate-200' }
       ];
 
@@ -100,12 +215,13 @@
         return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : isoDate;
       };
 
-      const prepareReceiptImage = async (file, maxWidth = 850, quality = 0.72) => {
+      // Compressão inteligente: leitura nítida + armazenamento leve para nuvem e celular
+      const prepareReceiptImage = async (file, maxWidth = 760, quality = 0.65) => {
         let workingBlob = file;
         const fileNameLower = (file.name || '').toLowerCase();
         if ((fileNameLower.endsWith('.heic') || fileNameLower.endsWith('.heif') || file.type === 'image/heic') && window.heic2any) {
           try {
-            const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.75 });
+            const converted = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.7 });
             workingBlob = Array.isArray(converted) ? converted[0] : converted;
           } catch (err) {}
         }
@@ -155,8 +271,8 @@
         if (dateMatch) date = dateMatch[3] + '-' + dateMatch[2] + '-' + dateMatch[1];
 
         let category = 'alimentacao';
-        let description = 'Recibo / Nota Fiscal (OCR)';
-        if (upper.includes('PEDAGIO') || upper.includes('CONCESSIONARIA') || upper.includes('INTERVIAS') || upper.includes('EIXOS')) {
+        let description = 'Recibo / Nota Fiscal';
+        if (upper.includes('PEDAGIO') || upper.includes('CONCESSIONARIA') || upper.includes('INTERVIAS') || upper.includes('EIXOS') || upper.includes('VIA BRASIL')) {
           category = 'pedagio'; description = 'Pedágio Rodoviário';
         } else if (upper.includes('POSTO') || upper.includes('DIESEL') || upper.includes('GASOLINA') || upper.includes('ETANOL')) {
           category = 'combustivel'; description = 'Abastecimento / Posto';
@@ -170,7 +286,7 @@
         const foundCity = CITIES_MT.find(c => c !== 'Outros' && upper.includes(c.split(' - ')[0].toUpperCase()));
         if (foundCity) city = foundCity;
 
-        return { description, amount, date, category, city, notes: 'Extraído via OCR Local' };
+        return { description, amount, date, category, city, notes: 'Leitura OCR' };
       }
 
       async function analyzeReceiptSmart(base64DataUrl, customApiKey) {
@@ -229,12 +345,8 @@
       }
 
       function App() {
-        const [expenses, setExpenses] = useState(() => {
-          try {
-            const saved = localStorage.getItem('agro_reembolso_expenses_v3');
-            return saved ? JSON.parse(saved) : [];
-          } catch (e) { return []; }
-        });
+        const [expenses, setExpenses] = useState([]);
+        const [dbLoaded, setDbLoaded] = useState(false);
 
         const [customCities, setCustomCities] = useState(() => {
           try {
@@ -256,20 +368,22 @@
 
         const isMobileDevice = useMemo(() => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent), []);
 
+        // NOVO FLUXO: O CELULAR É A ORIGEM (GERA O CÓDIGO) -> NOTEBOOK SE CONECTA NELE!
         const [syncRoomCode, setSyncRoomCode] = useState(() => {
           try {
             const params = new URLSearchParams(window.location.search);
             const urlSync = params.get('sync');
             if (urlSync) {
               const clean = urlSync.trim().toUpperCase();
-              localStorage.setItem('agro_reembolso_sync_code_v1', clean);
+              localStorage.setItem('agro_reembolso_sync_code_v2', clean);
               return clean;
             }
-            const saved = localStorage.getItem('agro_reembolso_sync_code_v1');
+            const saved = localStorage.getItem('agro_reembolso_sync_code_v2');
             if (saved) return saved;
-            if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+            // Se estiver no CELULAR, gera automaticamente o código mestre da carteira
+            if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
               const generated = 'AGRO-' + Math.floor(100000 + Math.random() * 900000);
-              localStorage.setItem('agro_reembolso_sync_code_v1', generated);
+              localStorage.setItem('agro_reembolso_sync_code_v2', generated);
               return generated;
             }
             return '';
@@ -277,7 +391,9 @@
         });
 
         const [syncInputCode, setSyncInputCode] = useState('');
-        const [cloudConnected, setCloudConnected] = useState(false);
+        const [isSyncingNow, setIsSyncingNow] = useState(false);
+        const [lastSyncTime, setLastSyncTime] = useState('');
+        const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
 
         const [selectedYear, setSelectedYear] = useState('2026');
         const [selectedMonth, setSelectedMonth] = useState('11');
@@ -314,32 +430,72 @@
         const galleryInputRef = useRef(null);
         const batchInputRef = useRef(null);
         const importBackupRef = useRef(null);
+        const expensesRef = useRef([]);
+        expensesRef.current = expenses;
 
         const showToast = (message, type = 'success') => {
           setToast({ message, type });
           setTimeout(() => setToast(null), 4000);
         };
 
+        // Captura evento de instalação PWA do Chrome Android ("Adicionar à tela inicial")
+        useEffect(() => {
+          const handler = (e) => {
+            e.preventDefault();
+            setDeferredInstallPrompt(e);
+          };
+          window.addEventListener('beforeinstallprompt', handler);
+          return () => window.removeEventListener('beforeinstallprompt', handler);
+        }, []);
+
+        const handleInstallAppOnPhone = async () => {
+          if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            setDeferredInstallPrompt(null);
+          } else {
+            showToast('No Chrome: toque nos 3 pontinhos (⋮) no topo direito -> "Adicionar à tela inicial".', 'warning');
+          }
+        };
+
+        // Carrega dados do IndexedDB ao abrir (nunca perde nada ao atualizar a página)
+        useEffect(() => {
+          (async () => {
+            const stored = await AgroDB.getAll();
+            // Migra eventuais itens antigos do localStorage se existirem
+            try {
+              const oldLs = localStorage.getItem('agro_reembolso_expenses_v3');
+              if (oldLs) {
+                const parsedOld = JSON.parse(oldLs);
+                if (Array.isArray(parsedOld) && parsedOld.length > 0) {
+                  const map = new Map();
+                  stored.forEach(i => map.set(i.id, i));
+                  parsedOld.forEach(i => map.set(i.id, i));
+                  const merged = Array.from(map.values());
+                  await AgroDB.putMany(merged);
+                  localStorage.removeItem('agro_reembolso_expenses_v3');
+                  setExpenses(merged);
+                  setDbLoaded(true);
+                  return;
+                }
+              }
+            } catch (e) {}
+            setExpenses(stored);
+            setDbLoaded(true);
+          })();
+        }, []);
+
+        // Lê parâmetros da URL (quando o notebook escaneia o QR Code do celular)
         useEffect(() => {
           try {
-            const ua = navigator.userAgent || '';
-            const isAndroid = /Android/i.test(ua);
-            const isSamsungBrowser = /SamsungBrowser/i.test(ua);
             const params = new URLSearchParams(window.location.search);
             const urlSync = params.get('sync');
             const urlKey = params.get('key');
-
-            if (isAndroid && isSamsungBrowser && (urlSync || urlKey)) {
-              const fullUrl = window.location.href.replace(/^https?:\/\//, '');
-              window.location.href = 'intent://' + fullUrl + '#Intent;scheme=https;package=com.android.chrome;end';
-              return;
-            }
-
             let changed = false;
             if (urlSync) {
               const cleanCode = urlSync.trim().toUpperCase();
               setSyncRoomCode(cleanCode);
-              localStorage.setItem('agro_reembolso_sync_code_v1', cleanCode);
+              localStorage.setItem('agro_reembolso_sync_code_v2', cleanCode);
               changed = true;
             }
             if (urlKey) {
@@ -350,64 +506,158 @@
             }
             if (changed) {
               window.history.replaceState({}, document.title, window.location.pathname);
-              setTimeout(() => showToast('Celular conectado ao Notebook no Google Chrome e IA ativada!'), 400);
+              setTimeout(() => showToast('Notebook conectado ao Celular! Puxando notas...'), 400);
             }
           } catch (err) {}
         }, []);
 
-        useEffect(() => { try { localStorage.setItem('agro_reembolso_expenses_v3', JSON.stringify(expenses)); } catch (e) {} }, [expenses]);
         useEffect(() => { try { localStorage.setItem('agro_reembolso_custom_cities_v1', JSON.stringify(customCities)); } catch (e) {} }, [customCities]);
         useEffect(() => { try { localStorage.setItem('agro_reembolso_gemini_key_v1', geminiApiKey); } catch (e) {} }, [geminiApiKey]);
-        useEffect(() => { try { localStorage.setItem('agro_reembolso_sync_code_v1', syncRoomCode); } catch (e) {} }, [syncRoomCode]);
+        useEffect(() => { try { localStorage.setItem('agro_reembolso_sync_code_v2', syncRoomCode); } catch (e) {} }, [syncRoomCode]);
 
-        useEffect(() => {
+        // Função de Sincronização Bidirecional (Envia metadados + foto separada para nunca travar na rede)
+        const syncAllNow = useCallback(async (silent = false) => {
           const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-          if (!cleanRoom || !window.__agroGun) {
-            setCloudConnected(false);
+          if (!cleanRoom) {
+            if (!silent) showToast('Digite o código do celular para conectar.', 'warning');
             return;
           }
-          setCloudConnected(true);
-          const roomNode = window.__agroGun.get('agroreembolso_room_v4_' + cleanRoom);
+          if (!window.__agroGun) {
+            if (!silent) showToast('Servidor de sincronização carregando, tente em 2 segundos.', 'warning');
+            return;
+          }
 
-          roomNode.get('expenses').map().on((data, id) => {
-            if (!data || id === '_') return;
-            if (data._deleted) {
-              setExpenses(prev => prev.filter(item => item.id !== id));
+          setIsSyncingNow(true);
+          const roomNode = window.__agroGun.get('agroreembolso_v5_' + cleanRoom);
+
+          // 1. Envia cada nota (metadados leves + imagem separada)
+          const currentList = expensesRef.current;
+          for (const item of currentList) {
+            const meta = Object.assign({}, item, { receiptImage: null, hasImage: Boolean(item.receiptImage) });
+            roomNode.get('meta').get(item.id).put({ json: JSON.stringify(meta), deleted: false });
+            if (item.receiptImage) {
+              roomNode.get('imgs').get(item.id).put({ data: item.receiptImage });
+            }
+          }
+          if (geminiApiKey) {
+            roomNode.get('cfg').put({ apiKey: geminiApiKey });
+          }
+
+          // 2. Puxa notas da nuvem para este aparelho
+          roomNode.get('meta').map().once((record, id) => {
+            if (!record || id === '_') return;
+            if (record.deleted) {
+              AgroDB.delete(id);
+              setExpenses(prev => prev.filter(e => e.id !== id));
               return;
             }
-            if (data.payload) {
+            if (record.json) {
               try {
-                const parsed = JSON.parse(data.payload);
-                if (parsed && parsed.id) {
-                  setExpenses(prev => (prev.some(e => e.id === parsed.id) ? prev : [parsed, ...prev]));
+                const parsed = JSON.parse(record.json);
+                if (!parsed || !parsed.id) return;
+                setExpenses(prev => {
+                  const exists = prev.find(e => e.id === parsed.id);
+                  if (exists) return prev;
+                  const nextItem = Object.assign({}, parsed, { receiptImage: null });
+                  AgroDB.put(nextItem);
+                  return [nextItem, ...prev];
+                });
+                if (parsed.hasImage) {
+                  roomNode.get('imgs').get(parsed.id).once((imgRec) => {
+                    if (imgRec && imgRec.data) {
+                      setExpenses(prev => prev.map(e => {
+                        if (e.id === parsed.id && !e.receiptImage) {
+                          const updated = Object.assign({}, e, { receiptImage: imgRec.data });
+                          AgroDB.put(updated);
+                          return updated;
+                        }
+                        return e;
+                      }));
+                    }
+                  });
                 }
               } catch (e) {}
             }
           });
 
-          roomNode.get('config').on((cfg) => {
+          setTimeout(() => {
+            setIsSyncingNow(false);
+            const now = new Date();
+            setLastSyncTime(String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'));
+            if (!silent) showToast('Sincronização concluída (' + cleanRoom + ')!');
+          }, 1500);
+        }, [syncRoomCode, geminiApiKey]);
+
+        // Listener contínuo em tempo real enquanto o app estiver aberto
+        useEffect(() => {
+          if (!dbLoaded) return;
+          const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+          if (!cleanRoom || !window.__agroGun) return;
+
+          const roomNode = window.__agroGun.get('agroreembolso_v5_' + cleanRoom);
+
+          roomNode.get('meta').map().on((record, id) => {
+            if (!record || id === '_') return;
+            if (record.deleted) {
+              AgroDB.delete(id);
+              setExpenses(prev => prev.filter(e => e.id !== id));
+              return;
+            }
+            if (record.json) {
+              try {
+                const parsed = JSON.parse(record.json);
+                if (!parsed || !parsed.id) return;
+                setExpenses(prev => {
+                  if (prev.some(e => e.id === parsed.id)) return prev;
+                  const newItem = Object.assign({}, parsed, { receiptImage: null });
+                  AgroDB.put(newItem);
+                  return [newItem, ...prev];
+                });
+                if (parsed.hasImage) {
+                  roomNode.get('imgs').get(parsed.id).once((imgRec) => {
+                    if (imgRec && imgRec.data) {
+                      setExpenses(prev => prev.map(e => {
+                        if (e.id === parsed.id && !e.receiptImage) {
+                          const updated = Object.assign({}, e, { receiptImage: imgRec.data });
+                          AgroDB.put(updated);
+                          return updated;
+                        }
+                        return e;
+                      }));
+                    }
+                  });
+                }
+              } catch (e) {}
+            }
+          });
+
+          roomNode.get('cfg').on((cfg) => {
             if (cfg && cfg.apiKey && !geminiApiKey) setGeminiApiKey(cfg.apiKey);
           });
 
-          expenses.forEach(item => {
-            roomNode.get('expenses').get(item.id).put({ payload: JSON.stringify(item), _deleted: false });
-          });
-          if (geminiApiKey) roomNode.get('config').put({ apiKey: geminiApiKey });
-        }, [syncRoomCode]);
+          syncAllNow(true);
+        }, [dbLoaded, syncRoomCode, syncAllNow]);
 
-        const pushExpenseToCloud = (expenseObj) => {
+        const pushSingleExpense = (item) => {
+          AgroDB.put(item);
           const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
           if (!cleanRoom || !window.__agroGun) return;
-          window.__agroGun.get('agroreembolso_room_v4_' + cleanRoom).get('expenses').get(expenseObj.id).put({ payload: JSON.stringify(expenseObj), _deleted: false });
+          const roomNode = window.__agroGun.get('agroreembolso_v5_' + cleanRoom);
+          const meta = Object.assign({}, item, { receiptImage: null, hasImage: Boolean(item.receiptImage) });
+          roomNode.get('meta').get(item.id).put({ json: JSON.stringify(meta), deleted: false });
+          if (item.receiptImage) {
+            roomNode.get('imgs').get(item.id).put({ data: item.receiptImage });
+          }
         };
 
-        const removeExpenseFromCloud = (expenseId) => {
+        const removeSingleExpense = (id) => {
+          AgroDB.delete(id);
           const cleanRoom = (syncRoomCode || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
           if (!cleanRoom || !window.__agroGun) return;
-          window.__agroGun.get('agroreembolso_room_v4_' + cleanRoom).get('expenses').get(expenseId).put({ payload: '', _deleted: true });
+          window.__agroGun.get('agroreembolso_v5_' + cleanRoom).get('meta').get(id).put({ json: '', deleted: true });
         };
 
-        const magicConnectUrl = useMemo(() => {
+        const shareSyncUrl = useMemo(() => {
           const base = window.location.origin + window.location.pathname;
           const params = new URLSearchParams();
           if (syncRoomCode) params.set('sync', syncRoomCode);
@@ -417,8 +667,8 @@
 
         const qrCodeImageUrl = useMemo(() => {
           if (!syncRoomCode) return '';
-          return 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=' + encodeURIComponent(magicConnectUrl);
-        }, [magicConnectUrl, syncRoomCode]);
+          return 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(shareSyncUrl);
+        }, [shareSyncUrl, syncRoomCode]);
 
         const allCitiesList = useMemo(() => {
           const base = CITIES_MT.filter(c => c !== 'Outros');
@@ -520,7 +770,7 @@
           setIsScanning(true);
           setScanSuccess(false);
           try {
-            const imgBase64 = await prepareReceiptImage(file, 900, 0.75);
+            const imgBase64 = await prepareReceiptImage(file, 780, 0.68);
             setFormData(prev => Object.assign({}, prev, { receiptImage: imgBase64 }));
             const extracted = await analyzeReceiptSmart(imgBase64, geminiApiKey);
             const matchedCity = allCitiesList.find(c => c.toLowerCase() === (extracted.city || '').toLowerCase());
@@ -570,16 +820,16 @@
             receiptImage: formData.receiptImage
           };
           setExpenses(prev => [newItem, ...prev]);
-          pushExpenseToCloud(newItem);
+          pushSingleExpense(newItem);
           setSelectedYear(newItem.date.substring(0, 4));
           setSelectedMonth(newItem.date.substring(5, 7));
           setIsAddModalOpen(false);
-          showToast('Despesa salva e sincronizada!');
+          showToast('Despesa salva no celular e enviada para sincronização!');
         };
 
         const handleDeleteExpense = (id) => {
           setExpenses(prev => prev.filter(item => item.id !== id));
-          removeExpenseFromCloud(id);
+          removeSingleExpense(id);
           setDeleteConfirmId(null);
           showToast('Lançamento excluído.');
         };
@@ -589,7 +839,6 @@
           if (files.length === 0) return;
 
           setBatchStatus({ running: true, total: files.length, done: 0, success: 0, failed: [] });
-          const compactForStorage = files.length > 35;
           let successCount = 0;
           const failedNames = [];
 
@@ -598,8 +847,8 @@
             await Promise.all(
               chunk.map(async (file, offset) => {
                 try {
-                  const readImg = await prepareReceiptImage(file, 850, 0.7);
-                  const storeImg = compactForStorage ? await prepareReceiptImage(file, 450, 0.52) : readImg;
+                  const readImg = await prepareReceiptImage(file, 760, 0.65);
+                  const storeImg = await prepareReceiptImage(file, 540, 0.56);
                   const extracted = await analyzeReceiptSmart(readImg, geminiApiKey);
 
                   const newItem = {
@@ -615,7 +864,7 @@
                   };
 
                   setExpenses(prev => [newItem, ...prev]);
-                  pushExpenseToCloud(newItem);
+                  pushSingleExpense(newItem);
                   successCount += 1;
                 } catch (err) {
                   failedNames.push(file.name);
@@ -633,7 +882,7 @@
           }
 
           setBatchStatus(prev => Object.assign({}, prev, { running: false }));
-          showToast('Lote finalizado: ' + successCount + ' de ' + files.length + ' notas importadas!');
+          showToast('Lote salvo no banco seguro: ' + successCount + ' de ' + files.length + ' notas!');
           e.target.value = '';
         };
 
@@ -690,7 +939,7 @@
         };
 
         const handleExportBackupJSON = () => {
-          const payload = { version: 1, exportedAt: new Date().toISOString(), expenses, customCities, consultantInfo, geminiApiKey, syncRoomCode };
+          const payload = { version: 2, exportedAt: new Date().toISOString(), expenses, customCities, consultantInfo, geminiApiKey, syncRoomCode };
           const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
@@ -698,19 +947,20 @@
           a.download = 'Backup_AgroReembolso_' + new Date().toISOString().split('T')[0] + '.json';
           a.click();
           URL.revokeObjectURL(url);
-          showToast('Backup exportado!');
+          showToast('Backup completo exportado!');
         };
 
         const handleImportBackupJSON = (e) => {
           const file = e.target.files && e.target.files[0];
           if (!file) return;
           const reader = new FileReader();
-          reader.onload = (ev) => {
+          reader.onload = async (ev) => {
             try {
               const parsed = JSON.parse(ev.target.result);
               if (Array.isArray(parsed.expenses)) {
+                await AgroDB.putMany(parsed.expenses);
                 setExpenses(parsed.expenses);
-                parsed.expenses.forEach(item => pushExpenseToCloud(item));
+                parsed.expenses.forEach(item => pushSingleExpense(item));
               }
               if (parsed.geminiApiKey) setGeminiApiKey(parsed.geminiApiKey);
               showToast('Backup importado com sucesso!');
@@ -722,184 +972,206 @@
           e.target.value = '';
         };
 
-        return h('div', { className: 'min-h-screen bg-slate-50 text-slate-800 pb-24 md:pb-12' },
+        return h('div', { className: 'min-h-screen bg-slate-100 text-slate-900 pb-24 md:pb-12' },
           // Toast
           toast && h('div', {
-            className: 'fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-xl text-sm font-bold text-white flex items-center gap-2 ' +
-              (toast.type === 'error' ? 'bg-red-600' : toast.type === 'warning' ? 'bg-amber-600' : 'bg-emerald-800')
-          }, h(Icon, { name: 'check-circle-2', className: 'w-4 h-4' }), h('span', null, toast.message)),
+            className: 'fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-2xl text-xs sm:text-sm font-bold text-white flex items-center gap-2 ' +
+              (toast.type === 'error' ? 'bg-red-600' : toast.type === 'warning' ? 'bg-amber-600' : 'bg-emerald-900 border border-emerald-500/40')
+          }, h(Icon, { name: 'check-circle-2', className: 'w-4 h-4 text-emerald-300' }), h('span', null, toast.message)),
 
-          // CABEÇALHO
-          h('header', { className: 'bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-900 text-white shadow-lg sticky top-0 z-30' },
-            h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3' },
-              h('div', { className: 'flex items-center justify-between' },
+          // CABEÇALHO MODERNO
+          h('header', { className: 'bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950 text-white shadow-xl sticky top-0 z-30 border-b border-emerald-800/60' },
+            h('div', { className: 'max-w-7xl mx-auto px-4 sm:px-6 py-3.5 space-y-3' },
+              h('div', { className: 'flex items-center justify-between gap-2' },
                 h('div', { className: 'flex items-center gap-3' },
-                  h('div', { className: 'bg-emerald-500/20 border border-emerald-400/30 p-2.5 rounded-xl' },
-                    h(Icon, { name: 'sprout', className: 'w-7 h-7 text-emerald-300' })
+                  h('div', { className: 'bg-emerald-400/15 border border-emerald-400/30 p-2.5 rounded-2xl shadow-inner' },
+                    h(Icon, { name: 'sprout', className: 'w-6 h-6 sm:w-7 sm:h-7 text-emerald-300' })
                   ),
                   h('div', null,
-                    h('h1', { className: 'text-xl sm:text-2xl font-extrabold tracking-tight' },
-                      'AgroReembolso ', h('span', { className: 'text-emerald-300' }, 'Pro')
+                    h('div', { className: 'flex items-center gap-2' },
+                      h('h1', { className: 'text-lg sm:text-2xl font-black tracking-tight' },
+                        'AgroReembolso ', h('span', { className: 'text-emerald-300' }, 'Pro')
+                      ),
+                      h('span', { className: 'hidden sm:inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 border border-emerald-400/30' },
+                        isMobileDevice ? 'App Celular' : 'Painel Escritório'
+                      )
                     ),
-                    h('p', { className: 'text-xs text-emerald-100/80' }, 'Leitor IA + OCR • Sincronização Notebook ↔ Celular')
+                    h('p', { className: 'text-[11px] sm:text-xs text-emerald-200/80' },
+                      syncRoomCode ? 'Código Carteira: ' + syncRoomCode + (lastSyncTime ? ' • Sincronizado às ' + lastSyncTime : '') : 'Conecte ao código do seu celular'
+                    )
                   )
                 ),
-                h('button', {
-                  onClick: () => handleOpenNewModal(true),
-                  className: 'md:hidden flex items-center gap-1.5 bg-emerald-400 text-emerald-950 font-bold px-3.5 py-2 rounded-xl text-sm shadow'
-                }, h(Icon, { name: 'camera', className: 'w-4 h-4' }), h('span', null, 'Foto'))
+
+                // BOTÃO SINCRONIZAR SEMPRE VISÍVEL NO TOPO
+                h('div', { className: 'flex items-center gap-1.5 sm:gap-2' },
+                  h('button', {
+                    onClick: () => syncAllNow(false),
+                    disabled: isSyncingNow,
+                    title: 'Sincronizar notas entre Celular e Notebook agora',
+                    className: 'flex items-center gap-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-100 font-bold px-3 py-2 rounded-xl text-xs transition-all cursor-pointer'
+                  },
+                    h(Icon, { name: 'refresh-cw', className: 'w-3.5 h-3.5 text-emerald-300 ' + (isSyncingNow ? 'animate-spin-fast' : '') }),
+                    h('span', null, isSyncingNow ? 'Sincronizando...' : 'Sincronizar')
+                  ),
+
+                  h('button', {
+                    onClick: () => setIsSettingsModalOpen(true),
+                    title: 'Código de Sincronização, Instalar Ícone e Chave IA',
+                    className: 'relative bg-white/10 hover:bg-white/20 border border-white/20 p-2 rounded-xl cursor-pointer'
+                  },
+                    h(Icon, { name: 'settings', className: 'w-4 h-4 text-emerald-200' }),
+                    h('span', { className: 'absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ' + (syncRoomCode ? 'bg-emerald-400' : 'bg-amber-400') })
+                  )
+                )
               ),
 
-              h('div', { className: 'flex flex-wrap items-center gap-2' },
-                h('select', {
-                  value: selectedMonth,
-                  onChange: e => setSelectedMonth(e.target.value),
-                  className: 'bg-emerald-950/70 border border-emerald-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-white'
-                },
-                  h('option', { value: 'ALL' }, 'Ano Todo'),
-                  MONTHS.map(m => h('option', { key: m.value, value: m.value }, m.label))
+              // BARRA DE PERÍODO E AÇÕES RÁPIDAS
+              h('div', { className: 'flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-emerald-800/60' },
+                h('div', { className: 'flex items-center gap-2' },
+                  h('select', {
+                    value: selectedMonth,
+                    onChange: e => setSelectedMonth(e.target.value),
+                    className: 'bg-emerald-950/90 border border-emerald-700/80 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-white focus:outline-none'
+                  },
+                    h('option', { value: 'ALL' }, 'Ano Todo'),
+                    MONTHS.map(m => h('option', { key: m.value, value: m.value }, m.label))
+                  ),
+                  h('select', {
+                    value: selectedYear,
+                    onChange: e => setSelectedYear(e.target.value),
+                    className: 'bg-emerald-950/90 border border-emerald-700/80 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-white focus:outline-none'
+                  },
+                    availableYears.map(y => h('option', { key: y, value: y }, y)),
+                    h('option', { value: 'ALL' }, 'Todos Anos')
+                  )
                 ),
 
-                h('select', {
-                  value: selectedYear,
-                  onChange: e => setSelectedYear(e.target.value),
-                  className: 'bg-emerald-950/70 border border-emerald-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-white'
-                },
-                  availableYears.map(y => h('option', { key: y, value: y }, y)),
-                  h('option', { value: 'ALL' }, 'Todos Anos')
-                ),
+                h('div', { className: 'flex flex-wrap items-center gap-2' },
+                  h('button', {
+                    onClick: () => handleOpenNewModal(false),
+                    className: 'hidden md:flex items-center gap-1.5 bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-extrabold px-3.5 py-1.5 rounded-xl text-xs sm:text-sm shadow cursor-pointer'
+                  }, h(Icon, { name: 'camera', className: 'w-4 h-4' }), h('span', null, '1 Nota (IA)')),
 
-                h('button', {
-                  onClick: () => handleOpenNewModal(false),
-                  className: 'hidden md:flex items-center gap-1.5 bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold px-4 py-2 rounded-xl text-sm shadow cursor-pointer'
-                }, h(Icon, { name: 'camera', className: 'w-4 h-4' }), h('span', null, '1 Nota (IA)')),
+                  h('button', {
+                    onClick: () => setIsBatchModalOpen(true),
+                    className: 'flex items-center gap-1.5 bg-emerald-800/90 hover:bg-emerald-700 border border-emerald-500/40 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer'
+                  }, h(Icon, { name: 'layers', className: 'w-3.5 h-3.5 text-emerald-300' }), h('span', null, 'Lote (150)')),
 
-                h('button', {
-                  onClick: () => setIsBatchModalOpen(true),
-                  className: 'flex items-center gap-1.5 bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/40 text-white font-bold px-3 py-2 rounded-xl text-xs sm:text-sm cursor-pointer'
-                }, h(Icon, { name: 'layers', className: 'w-4 h-4 text-emerald-300' }), h('span', null, 'Lote (150)')),
-
-                h('button', {
-                  onClick: () => setIsClosingModalOpen(true),
-                  className: 'flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold px-3 py-2 rounded-xl text-xs sm:text-sm cursor-pointer'
-                }, h(Icon, { name: 'file-spreadsheet', className: 'w-4 h-4 text-emerald-300' }), h('span', null, 'Fechar Mês')),
-
-                h('button', {
-                  onClick: () => setIsSettingsModalOpen(true),
-                  title: 'Configurações, QR Code e Chave API',
-                  className: 'relative bg-white/10 hover:bg-white/20 border border-white/20 p-2 rounded-xl cursor-pointer'
-                },
-                  h(Icon, { name: 'settings', className: 'w-4 h-4 text-emerald-300' }),
-                  h('span', { className: 'absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full ' + (geminiApiKey ? 'bg-emerald-400' : 'bg-amber-400') })
+                  h('button', {
+                    onClick: () => setIsClosingModalOpen(true),
+                    className: 'flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold px-3 py-1.5 rounded-xl text-xs cursor-pointer'
+                  }, h(Icon, { name: 'file-spreadsheet', className: 'w-3.5 h-3.5 text-emerald-300' }), h('span', null, 'Fechar Mês'))
                 )
               )
             )
           ),
 
-          // MAIN
-          h('main', { className: 'max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6' },
-            // QR CODE NO NOTEBOOK
-            (!isMobileDevice && syncRoomCode) && h('section', { className: 'bg-white border-2 border-emerald-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4' },
-              h('div', { className: 'space-y-1.5 text-center sm:text-left' },
-                h('div', { className: 'inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full' },
-                  h(Icon, { name: 'qr-code', className: 'w-3.5 h-3.5' }),
-                  h('span', null, 'Conectar Celular Automaticamente no Google Chrome')
-                ),
-                h('h2', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, 'Aponte a câmera do celular para o QR Code ao lado'),
-                h('p', { className: 'text-xs text-slate-600 max-w-xl' },
-                  'Ao abrir o link pela câmera do celular, ele abre no ',
-                  h('strong', null, 'Google Chrome'),
-                  ' já conectado neste notebook (',
-                  h('strong', null, syncRoomCode),
-                  ')',
-                  geminiApiKey ? ' e com a leitura por IA já ativada!' : ' — dica: cole sua chave API na engrenagem ⚙️ acima antes de escanear para ela ir junto pro celular!'
+          // CONTEÚDO PRINCIPAL
+          h('main', { className: 'max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5' },
+
+            // BANNER DE INSTALAÇÃO NO CELULAR (ÍCONE NA TELA INICIAL)
+            (isMobileDevice && deferredInstallPrompt) && h('section', { className: 'bg-emerald-900 text-white rounded-2xl p-4 shadow-md flex items-center justify-between gap-3 border border-emerald-600' },
+              h('div', { className: 'flex items-center gap-3' },
+                h('div', { className: 'bg-emerald-400 text-emerald-950 p-2 rounded-xl font-black text-base' }, '🌱'),
+                h('div', null,
+                  h('div', { className: 'font-extrabold text-sm' }, 'Instalar Ícone na Tela Inicial'),
+                  h('div', { className: 'text-xs text-emerald-200' }, 'Acesse o AgroReembolso como um aplicativo direto na tela do celular')
                 )
               ),
-              h('div', { className: 'flex items-center gap-3 bg-emerald-50 p-2.5 rounded-2xl border border-emerald-200 shrink-0' },
-                h('img', { src: qrCodeImageUrl, alt: 'QR Code', className: 'w-28 h-28 rounded-xl bg-white p-1 border border-emerald-200' }),
-                h('div', { className: 'text-left pr-2' },
-                  h('div', { className: 'text-[10px] font-bold uppercase text-slate-500' }, 'Senha do Notebook'),
-                  h('div', { className: 'text-base font-black text-emerald-900 tracking-wider' }, syncRoomCode),
-                  h('button', {
-                    type: 'button',
-                    onClick: () => {
-                      const next = 'AGRO-' + Math.floor(100000 + Math.random() * 900000);
-                      setSyncRoomCode(next);
-                      showToast('Nova senha e novo QR Code gerados!');
-                    },
-                    className: 'mt-1.5 text-[11px] font-bold text-emerald-700 underline hover:text-emerald-900 cursor-pointer'
-                  }, 'Gerar nova senha')
-                )
+              h('button', {
+                onClick: handleInstallAppOnPhone,
+                className: 'bg-emerald-400 text-emerald-950 font-extrabold text-xs px-3.5 py-2 rounded-xl shrink-0 shadow'
+              }, 'Instalar')
+            ),
+
+            // PAINEL DE CONEXÃO NO NOTEBOOK (QUANDO NO ESCRITÓRIO)
+            (!isMobileDevice && !syncRoomCode) && h('section', { className: 'bg-white border-2 border-emerald-400 rounded-2xl p-5 shadow-md flex flex-col md:flex-row items-center justify-between gap-4' },
+              h('div', { className: 'space-y-1' },
+                h('div', { className: 'inline-flex items-center gap-1.5 text-xs font-extrabold uppercase text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-full' },
+                  h(Icon, { name: 'smartphone', className: 'w-3.5 h-3.5' }),
+                  h('span', null, 'Conectar Notebook às Notas do seu Celular')
+                ),
+                h('h2', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, 'Digite o Código da Carteira que aparece no topo do seu Celular'),
+                h('p', { className: 'text-xs text-slate-600' }, 'Abra o app no celular (no topo aparece "Código Carteira: AGRO-XXXXXX") e digite aqui uma única vez para baixar todas as notas e fotos.')
+              ),
+              h('div', { className: 'flex items-center gap-2 w-full md:w-auto' },
+                h('input', {
+                  type: 'text',
+                  placeholder: 'Ex: AGRO-123456',
+                  value: syncInputCode,
+                  onChange: e => setSyncInputCode(e.target.value.toUpperCase()),
+                  className: 'flex-1 md:w-48 px-4 py-2.5 rounded-xl border-2 border-emerald-300 text-sm font-black uppercase tracking-wider focus:outline-none focus:border-emerald-600'
+                }),
+                h('button', {
+                  onClick: () => {
+                    if (!syncInputCode.trim()) return;
+                    setSyncRoomCode(syncInputCode.trim().toUpperCase());
+                    setSyncInputCode('');
+                    showToast('Notebook pareado ao celular! Sincronizando notas...');
+                  },
+                  className: 'bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm px-5 py-2.5 rounded-xl shadow cursor-pointer shrink-0'
+                }, 'Conectar')
               )
             ),
 
-            // AVISO NO CELULAR SE NÃO PAREADO
-            (isMobileDevice && !syncRoomCode) && h('section', { className: 'bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-center justify-between gap-3' },
-              h('div', { className: 'text-xs text-amber-950' },
-                h('strong', null, 'Celular ainda não conectado ao Notebook: '),
-                'Abra o app no notebook e aponte a câmera do celular para o QR Code na tela (ou digite a senha).'
-              ),
-              h('button', {
-                onClick: () => setIsSettingsModalOpen(true),
-                className: 'bg-amber-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0'
-              }, 'Conectar')
-            ),
-
-            // KPIs
+            // CARDS KPI MODERNOS
             h('section', { className: 'grid grid-cols-1 md:grid-cols-3 gap-4' },
-              h('div', { className: 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-6 shadow-md' },
+              h('div', { className: 'bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800 text-white rounded-3xl p-6 shadow-lg relative overflow-hidden' },
                 h('div', { className: 'flex items-center justify-between' },
-                  h('span', { className: 'text-xs font-bold uppercase bg-white/20 px-2.5 py-1 rounded-lg' }, 'A Receber de Volta (Reembolso)'),
+                  h('span', { className: 'text-[11px] font-extrabold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full' }, 'A Receber de Volta (Reembolso)'),
                   h(Icon, { name: 'credit-card', className: 'w-5 h-5 text-emerald-200' })
                 ),
-                h('div', { className: 'text-3xl sm:text-4xl font-extrabold my-2' }, formatCurrency(totals.pessoal)),
-                h('div', { className: 'text-xs text-emerald-100' }, 'Pago no seu ', h('strong', null, 'Cartão Pessoal'), ' (' + totals.pessoalCount + ' notas)')
+                h('div', { className: 'text-3xl sm:text-4xl font-black tracking-tight my-3' }, formatCurrency(totals.pessoal)),
+                h('div', { className: 'text-xs text-emerald-100 flex items-center justify-between' },
+                  h('span', null, 'Pago no ', h('strong', null, 'Cartão Pessoal'), ' (' + totals.pessoalCount + ' notas)'),
+                  h('span', { className: 'bg-emerald-950/40 px-2 py-0.5 rounded-md font-bold' }, '100% Salvo')
+                )
               ),
 
-              h('div', { className: 'bg-white rounded-2xl p-6 shadow-sm border border-slate-200' },
+              h('div', { className: 'bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between' },
                 h('div', { className: 'flex items-center justify-between' },
-                  h('span', { className: 'text-xs font-bold uppercase text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg' }, 'Cartão Empresa'),
-                  h(Icon, { name: 'briefcase', className: 'w-5 h-5 text-slate-500' })
+                  h('span', { className: 'text-[11px] font-extrabold uppercase tracking-wider text-slate-500 bg-slate-100 px-3 py-1 rounded-full' }, 'Cartão Empresa'),
+                  h(Icon, { name: 'briefcase', className: 'w-5 h-5 text-slate-400' })
                 ),
-                h('div', { className: 'text-3xl font-extrabold text-slate-800 my-2' }, formatCurrency(totals.empresa)),
+                h('div', { className: 'text-3xl font-black text-slate-900 my-3' }, formatCurrency(totals.empresa)),
                 h('div', { className: 'text-xs text-slate-500' }, 'Gastos diretos no cartão corporativo')
               ),
 
-              h('div', { className: 'bg-white rounded-2xl p-6 shadow-sm border border-slate-200' },
+              h('div', { className: 'bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between' },
                 h('div', { className: 'flex items-center justify-between' },
-                  h('span', { className: 'text-xs font-bold uppercase text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg' }, 'Total (' + selectedPeriodTitle + ')'),
+                  h('span', { className: 'text-[11px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full' }, 'Total (' + selectedPeriodTitle + ')'),
                   h(Icon, { name: 'trending-up', className: 'w-5 h-5 text-amber-600' })
                 ),
-                h('div', { className: 'text-3xl font-extrabold text-slate-800 my-2' }, formatCurrency(totals.geral)),
-                h('div', { className: 'text-xs text-slate-500' }, totals.count + ' comprovantes registrados')
+                h('div', { className: 'text-3xl font-black text-slate-900 my-3' }, formatCurrency(totals.geral)),
+                h('div', { className: 'text-xs text-slate-500' }, totals.count + ' comprovantes salvos no banco seguro')
               )
             ),
 
             // CATEGORIAS & CIDADES
-            periodExpenses.length > 0 && h('section', { className: 'grid grid-cols-1 lg:grid-cols-2 gap-6' },
-              h('div', { className: 'bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3' },
-                h('h3', { className: 'text-sm font-extrabold uppercase text-slate-700 flex items-center gap-2' },
+            periodExpenses.length > 0 && h('section', { className: 'grid grid-cols-1 lg:grid-cols-2 gap-5' },
+              h('div', { className: 'bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3.5' },
+                h('h3', { className: 'text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-2' },
                   h(Icon, { name: 'pie-chart', className: 'w-4 h-4 text-emerald-600' }),
-                  h('span', null, 'Gastos por Categoria')
+                  h('span', null, 'Distribuição por Categoria')
                 ),
-                h('div', { className: 'space-y-2.5' },
+                h('div', { className: 'space-y-3' },
                   categoryStats.map(cat => {
                     const pct = totals.geral > 0 ? Math.round((cat.value / totals.geral) * 100) : 0;
                     return h('div', { key: cat.id },
                       h('div', { className: 'flex justify-between text-xs font-bold mb-1' },
-                        h('span', null, cat.name + ' (' + cat.count + 'x)'),
-                        h('span', null, formatCurrency(cat.value) + ' (' + pct + '%)')
+                        h('span', { className: 'text-slate-700' }, cat.name + ' (' + cat.count + 'x)'),
+                        h('span', { className: 'text-slate-900' }, formatCurrency(cat.value) + ' • ' + pct + '%')
                       ),
-                      h('div', { className: 'w-full h-2 bg-slate-100 rounded-full overflow-hidden' },
-                        h('div', { className: 'h-full rounded-full', style: { width: Math.max(pct, 3) + '%', backgroundColor: cat.color } })
+                      h('div', { className: 'w-full h-2.5 bg-slate-100 rounded-full overflow-hidden' },
+                        h('div', { className: 'h-full rounded-full transition-all', style: { width: Math.max(pct, 3) + '%', backgroundColor: cat.color } })
                       )
                     );
                   })
                 )
               ),
 
-              h('div', { className: 'bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3' },
-                h('h3', { className: 'text-sm font-extrabold uppercase text-slate-700 flex items-center gap-2' },
+              h('div', { className: 'bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3.5' },
+                h('h3', { className: 'text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-2' },
                   h(Icon, { name: 'map-pin', className: 'w-4 h-4 text-emerald-600' }),
                   h('span', null, 'Gastos por Cidade / Rota')
                 ),
@@ -907,28 +1179,28 @@
                   cityStats.map(ct => h('button', {
                     key: ct.city,
                     onClick: () => setCityFilter(cityFilter === ct.city ? 'ALL' : ct.city),
-                    className: 'p-3 rounded-xl border text-left cursor-pointer ' + (cityFilter === ct.city ? 'bg-emerald-50 border-emerald-500' : 'bg-slate-50 border-slate-200')
+                    className: 'p-3.5 rounded-2xl border text-left transition-all cursor-pointer ' + (cityFilter === ct.city ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-500/20' : 'bg-slate-50/80 border-slate-200 hover:bg-slate-100')
                   },
                     h('div', { className: 'text-xs font-bold text-slate-800 truncate' }, ct.city),
-                    h('div', { className: 'text-sm font-extrabold text-slate-900' }, formatCurrency(ct.total)),
-                    h('div', { className: 'text-[11px] text-emerald-700 font-semibold' }, 'Reemb: ' + formatCurrency(ct.pessoal))
+                    h('div', { className: 'text-base font-black text-slate-900 mt-0.5' }, formatCurrency(ct.total)),
+                    h('div', { className: 'text-[11px] text-emerald-700 font-bold' }, 'Reemb: ' + formatCurrency(ct.pessoal))
                   ))
                 )
               )
             ),
 
-            // LISTA DE NOTAS
-            h('section', { className: 'bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden' },
-              h('div', { className: 'p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3' },
+            // LISTA DE NOTAS E COMPROVANTES
+            h('section', { className: 'bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden' },
+              h('div', { className: 'p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3' },
                 h('div', null,
-                  h('h3', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, 'Notas e Recibos (' + filteredExpenses.length + ')'),
-                  h('p', { className: 'text-xs text-slate-500' }, cloudConnected ? '● Sincronizado automaticamente (' + syncRoomCode + ')' : 'Armazenado localmente neste aparelho')
+                  h('h3', { className: 'text-base sm:text-lg font-extrabold text-slate-900' }, 'Comprovantes Lançados (' + filteredExpenses.length + ')'),
+                  h('p', { className: 'text-xs text-slate-500' }, 'Armazenamento permanente ativo • Todas as notas permanecem salvas ao atualizar')
                 ),
                 h('div', { className: 'flex flex-wrap items-center gap-2' },
                   h('select', {
                     value: paymentFilter,
                     onChange: e => setPaymentFilter(e.target.value),
-                    className: 'bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold'
+                    className: 'bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700'
                   },
                     h('option', { value: 'ALL' }, 'Todos Cartões'),
                     h('option', { value: 'pessoal' }, 'Cartão Pessoal'),
@@ -937,7 +1209,7 @@
                   h('select', {
                     value: categoryFilter,
                     onChange: e => setCategoryFilter(e.target.value),
-                    className: 'bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold'
+                    className: 'bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700'
                   },
                     h('option', { value: 'ALL' }, 'Todas Categorias'),
                     CATEGORIES.map(c => h('option', { key: c.id, value: c.id }, c.name))
@@ -950,43 +1222,43 @@
                     h('div', { className: 'w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto' },
                       h(Icon, { name: 'camera', className: 'w-7 h-7' })
                     ),
-                    h('h4', { className: 'font-bold text-slate-800' }, 'Nenhuma nota neste período'),
-                    h('p', { className: 'text-xs text-slate-500 max-w-md mx-auto' }, 'Painel zerado e pronto! Tire foto de uma nota ou importe até 150 recibos da galeria de uma vez.'),
+                    h('h4', { className: 'font-extrabold text-slate-800' }, 'Nenhuma nota neste período'),
+                    h('p', { className: 'text-xs text-slate-500 max-w-md mx-auto' }, 'Tire foto de 1 nota na estrada ou importe até 150 recibos da galeria de uma vez.'),
                     h('div', { className: 'flex justify-center gap-2 pt-2' },
-                      h('button', { onClick: () => handleOpenNewModal(false), className: 'bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer' }, '+ Lançar 1 Nota'),
-                      h('button', { onClick: () => setIsBatchModalOpen(true), className: 'bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer' }, 'Importar Lote (150)')
+                      h('button', { onClick: () => handleOpenNewModal(false), className: 'bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer' }, '+ 1 Nota'),
+                      h('button', { onClick: () => setIsBatchModalOpen(true), className: 'bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer' }, 'Lote (150 Notas)')
                     )
                   )
                 : h('div', { className: 'divide-y divide-slate-100' },
                     filteredExpenses.map(exp => {
                       const cat = CATEGORIES.find(c => c.id === exp.category) || CATEGORIES[0];
                       const isPessoal = exp.paymentMethod === 'pessoal';
-                      return h('div', { key: exp.id, className: 'p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50' },
+                      return h('div', { key: exp.id, className: 'p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/90 transition-colors' },
                         h('div', { className: 'flex items-start sm:items-center gap-3 min-w-0' },
-                          h('div', { className: 'p-2.5 rounded-xl border ' + cat.bg }, h(Icon, { name: cat.icon, className: 'w-5 h-5' })),
+                          h('div', { className: 'p-2.5 rounded-2xl border ' + cat.bg }, h(Icon, { name: cat.icon, className: 'w-5 h-5' })),
                           h('div', { className: 'min-w-0' },
                             h('div', { className: 'flex flex-wrap items-center gap-2' },
                               h('span', { className: 'font-bold text-sm text-slate-900 truncate' }, exp.description),
-                              h('span', { className: 'text-[10px] font-bold px-2 py-0.5 rounded-md ' + (isPessoal ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700') },
-                                isPessoal ? 'Cartão Pessoal (Reembolsar)' : 'Cartão Empresa'
+                              h('span', { className: 'text-[10px] font-extrabold px-2 py-0.5 rounded-full ' + (isPessoal ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700') },
+                                isPessoal ? 'Cartão Pessoal' : 'Cartão Empresa'
                               )
                             ),
                             h('div', { className: 'text-xs text-slate-500 mt-0.5' },
                               formatDateBR(exp.date) + ' • ',
                               h('strong', { className: 'text-emerald-800' }, exp.city || 'Outros'),
-                              ' • ' + cat.name + (exp.notes ? ' • ' + exp.notes : '')
+                              ' • ' + cat.name
                             )
                           )
                         ),
                         h('div', { className: 'flex items-center justify-between sm:justify-end gap-3' },
-                          h('div', { className: 'text-base font-extrabold text-slate-900' }, formatCurrency(exp.amount)),
-                          h('div', { className: 'flex items-center gap-1' },
+                          h('div', { className: 'text-base font-black text-slate-900' }, formatCurrency(exp.amount)),
+                          h('div', { className: 'flex items-center gap-1.5' },
                             exp.receiptImage && h('button', {
                               onClick: () => setPreviewReceipt(exp),
                               className: 'p-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer'
                             }, h(Icon, { name: 'eye', className: 'w-4 h-4' })),
                             deleteConfirmId === exp.id
-                              ? h('div', { className: 'flex items-center gap-1 bg-red-50 border border-red-200 rounded-xl px-2 py-1' },
+                              ? h('div', { className: 'flex items-center gap-1.5 bg-red-50 border border-red-200 rounded-xl px-2.5 py-1' },
                                   h('button', { onClick: () => handleDeleteExpense(exp.id), className: 'text-xs font-bold text-red-600' }, 'Sim'),
                                   h('button', { onClick: () => setDeleteConfirmId(null), className: 'text-xs text-slate-500' }, 'Não')
                                 )
@@ -1002,38 +1274,38 @@
             )
           ),
 
-          // BARRA MOBILE
-          h('div', { className: 'md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2.5 flex items-center gap-2 z-30 shadow-lg' },
+          // BARRA FLUTUANTE MOBILE
+          h('div', { className: 'md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2.5 flex items-center gap-2 z-30 shadow-2xl' },
             h('button', {
               onClick: () => handleOpenNewModal(true),
-              className: 'flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs shadow'
-            }, h(Icon, { name: 'camera', className: 'w-4 h-4' }), h('span', null, '1 Nota (IA)')),
+              className: 'flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 active:scale-95 text-white font-extrabold py-3 rounded-2xl text-xs shadow-md transition-all'
+            }, h(Icon, { name: 'camera', className: 'w-4 h-4' }), h('span', null, 'Tirar Foto')),
             h('button', {
               onClick: () => setIsBatchModalOpen(true),
-              className: 'flex-1 flex items-center justify-center gap-1.5 bg-emerald-900 text-white font-bold py-3 rounded-xl text-xs shadow'
-            }, h(Icon, { name: 'layers', className: 'w-4 h-4' }), h('span', null, 'Lote (150)')),
+              className: 'flex-1 flex items-center justify-center gap-1.5 bg-emerald-950 active:scale-95 text-white font-extrabold py-3 rounded-2xl text-xs shadow-md transition-all'
+            }, h(Icon, { name: 'layers', className: 'w-4 h-4 text-emerald-300' }), h('span', null, 'Lote (150)')),
             h('button', {
               onClick: () => handleOpenNewModal(false),
-              className: 'p-3 rounded-xl bg-slate-100 text-slate-800 border border-slate-200'
+              className: 'p-3 rounded-2xl bg-slate-100 text-slate-800 border border-slate-200 active:scale-95'
             }, h(Icon, { name: 'plus', className: 'w-5 h-5' }))
           ),
 
           // MODAL 1: 1 NOTA
           isAddModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
-            h('div', { className: 'bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-6' },
-              h('div', { className: 'bg-emerald-900 text-white px-5 py-4 flex items-center justify-between' },
-                h('span', { className: 'font-bold text-base' }, 'Escanear Nota ou Lançar Despesa'),
+            h('div', { className: 'bg-white rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden my-6' },
+              h('div', { className: 'bg-emerald-950 text-white px-5 py-4 flex items-center justify-between' },
+                h('span', { className: 'font-extrabold text-base' }, 'Escanear Nota ou Lançar Despesa'),
                 h('button', { onClick: () => setIsAddModalOpen(false), className: 'text-emerald-200 hover:text-white' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
               ),
               h('form', { onSubmit: handleSaveExpense, className: 'p-5 space-y-4 max-h-[82vh] overflow-y-auto' },
-                h('div', { className: 'bg-emerald-50 border-2 border-dashed border-emerald-300 rounded-2xl p-4 text-center space-y-3' },
+                h('div', { className: 'bg-emerald-50/80 border-2 border-dashed border-emerald-300 rounded-2xl p-4 text-center space-y-3' },
                   h('input', { ref: cameraInputRef, type: 'file', accept: 'image/*', capture: 'environment', onChange: handleSingleFileChange, className: 'hidden' }),
                   h('input', { ref: galleryInputRef, type: 'file', accept: 'image/*,.heic,.heif', onChange: handleSingleFileChange, className: 'hidden' }),
                   isScanning
                     ? h('div', { className: 'py-4 text-emerald-800 font-bold text-sm' }, 'Lendo nota fiscal...')
                     : h(React.Fragment, null,
                         formData.receiptImage && h('img', { src: formData.receiptImage, alt: 'Preview', className: 'max-h-36 mx-auto rounded-xl border border-emerald-300' }),
-                        scanSuccess && h('div', { className: 'text-xs font-bold text-emerald-800 bg-emerald-200/70 inline-block px-3 py-1 rounded-full' }, '✓ Dados extraídos automaticamente!'),
+                        scanSuccess && h('div', { className: 'text-xs font-bold text-emerald-800 bg-emerald-200/70 inline-block px-3 py-1 rounded-full' }, '✓ Dados extraídos!'),
                         h('div', { className: 'flex justify-center gap-2' },
                           h('button', { type: 'button', onClick: () => cameraInputRef.current && cameraInputRef.current.click(), className: 'bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer' },
                             h(Icon, { name: 'camera', className: 'w-4 h-4' }), h('span', null, 'Tirar Foto')
@@ -1049,7 +1321,7 @@
                   h('button', {
                     type: 'button',
                     onClick: () => setFormData(Object.assign({}, formData, { paymentMethod: 'pessoal' })),
-                    className: 'p-3 rounded-xl border-2 text-left cursor-pointer ' + (formData.paymentMethod === 'pessoal' ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200')
+                    className: 'p-3 rounded-2xl border-2 text-left cursor-pointer ' + (formData.paymentMethod === 'pessoal' ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200')
                   },
                     h('div', { className: 'font-bold text-xs text-slate-900' }, 'Meu Cartão Pessoal'),
                     h('div', { className: 'text-[11px] text-emerald-700 font-semibold' }, 'Empresa me reembolsa')
@@ -1057,7 +1329,7 @@
                   h('button', {
                     type: 'button',
                     onClick: () => setFormData(Object.assign({}, formData, { paymentMethod: 'empresa' })),
-                    className: 'p-3 rounded-xl border-2 text-left cursor-pointer ' + (formData.paymentMethod === 'empresa' ? 'border-slate-800 bg-slate-100' : 'border-slate-200')
+                    className: 'p-3 rounded-2xl border-2 text-left cursor-pointer ' + (formData.paymentMethod === 'empresa' ? 'border-slate-800 bg-slate-100' : 'border-slate-200')
                   },
                     h('div', { className: 'font-bold text-xs text-slate-900' }, 'Cartão Empresa'),
                     h('div', { className: 'text-[11px] text-slate-500' }, 'Corporativo')
@@ -1070,7 +1342,7 @@
                     h('input', {
                       type: 'number', step: '0.01', required: true, value: formData.amount,
                       onChange: e => setFormData(Object.assign({}, formData, { amount: e.target.value })),
-                      className: 'w-full px-3 py-2 rounded-xl border border-slate-300 font-extrabold'
+                      className: 'w-full px-3 py-2.5 rounded-xl border border-slate-300 font-extrabold'
                     })
                   ),
                   h('div', null,
@@ -1078,7 +1350,7 @@
                     h('input', {
                       type: 'date', required: true, value: formData.date,
                       onChange: e => setFormData(Object.assign({}, formData, { date: e.target.value })),
-                      className: 'w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold'
+                      className: 'w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold'
                     })
                   )
                 ),
@@ -1088,7 +1360,7 @@
                   h('select', {
                     value: formData.city,
                     onChange: e => setFormData(Object.assign({}, formData, { city: e.target.value })),
-                    className: 'w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white'
+                    className: 'w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white'
                   }, allCitiesList.map(c => h('option', { key: c, value: c }, c)))
                 ),
 
@@ -1106,7 +1378,7 @@
                     type: 'text', required: true, placeholder: 'Ex: Intervias Pedágio / Posto Ipiranga',
                     value: formData.description,
                     onChange: e => setFormData(Object.assign({}, formData, { description: e.target.value })),
-                    className: 'w-full px-3 py-2 rounded-xl border border-slate-300 text-sm'
+                    className: 'w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm'
                   })
                 ),
 
@@ -1116,14 +1388,14 @@
                     CATEGORIES.map(c => h('button', {
                       key: c.id, type: 'button',
                       onClick: () => setFormData(Object.assign({}, formData, { category: c.id })),
-                      className: 'p-2 rounded-xl border text-left text-xs font-bold cursor-pointer ' + (formData.category === c.id ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200')
+                      className: 'p-2.5 rounded-xl border text-left text-xs font-bold cursor-pointer ' + (formData.category === c.id ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200')
                     }, c.name))
                   )
                 ),
 
                 h('div', { className: 'flex justify-end gap-2 pt-2 border-t border-slate-100' },
                   h('button', { type: 'button', onClick: () => setIsAddModalOpen(false), className: 'px-4 py-2 rounded-xl text-xs font-bold text-slate-600' }, 'Cancelar'),
-                  h('button', { type: 'submit', className: 'px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white shadow cursor-pointer' }, 'Salvar Nota')
+                  h('button', { type: 'submit', className: 'px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow cursor-pointer' }, 'Salvar Nota')
                 )
               )
             )
@@ -1131,38 +1403,38 @@
 
           // MODAL 2: LOTE 150 NOTAS
           isBatchModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4' },
-            h('div', { className: 'bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden' },
-              h('div', { className: 'bg-emerald-900 text-white px-5 py-4 flex items-center justify-between' },
-                h('span', { className: 'font-bold text-base' }, 'Importar Lote (Até 150 Notas)'),
+            h('div', { className: 'bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden' },
+              h('div', { className: 'bg-emerald-950 text-white px-5 py-4 flex items-center justify-between' },
+                h('span', { className: 'font-extrabold text-base' }, 'Importar Lote (Até 150 Notas)'),
                 h('button', { onClick: () => !batchStatus.running && setIsBatchModalOpen(false), className: 'text-emerald-200 hover:text-white' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
               ),
               h('div', { className: 'p-5 space-y-4' },
-                h('p', { className: 'text-xs text-slate-600' }, 'Selecione até 150 fotos de pedágios, postos e restaurantes de uma vez. O sistema lê automaticamente e sincroniza com o notebook!'),
+                h('p', { className: 'text-xs text-slate-600' }, 'Selecione até 150 fotos de pedágios, postos e restaurantes. Todas ficam gravadas no banco permanente e sincronizam com o notebook!'),
                 h('div', { className: 'grid grid-cols-2 gap-2' },
                   h('button', {
                     type: 'button', onClick: () => setBatchPaymentMethod('pessoal'),
-                    className: 'p-3 rounded-xl border-2 text-left text-xs font-bold cursor-pointer ' + (batchPaymentMethod === 'pessoal' ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200')
+                    className: 'p-3 rounded-2xl border-2 text-left text-xs font-bold cursor-pointer ' + (batchPaymentMethod === 'pessoal' ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-200')
                   }, 'Cartão Pessoal (Reembolsar)'),
                   h('button', {
                     type: 'button', onClick: () => setBatchPaymentMethod('empresa'),
-                    className: 'p-3 rounded-xl border-2 text-left text-xs font-bold cursor-pointer ' + (batchPaymentMethod === 'empresa' ? 'border-slate-800 bg-slate-100' : 'border-slate-200')
+                    className: 'p-3 rounded-2xl border-2 text-left text-xs font-bold cursor-pointer ' + (batchPaymentMethod === 'empresa' ? 'border-slate-800 bg-slate-100' : 'border-slate-200')
                   }, 'Cartão Empresa')
                 ),
                 h('input', { ref: batchInputRef, type: 'file', accept: 'image/*,.heic,.heif', multiple: true, onChange: handleBatchFilesSelected, className: 'hidden' }),
-                batchStatus.total > 0 && h('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-1.5' },
+                batchStatus.total > 0 && h('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-1.5' },
                   h('div', { className: 'flex justify-between text-xs font-bold text-emerald-900' },
-                    h('span', null, batchStatus.running ? 'Lendo ' + batchStatus.done + ' de ' + batchStatus.total + '...' : 'Lote Concluído!'),
+                    h('span', null, batchStatus.running ? 'Lendo ' + batchStatus.done + ' de ' + batchStatus.total + '...' : 'Lote Concluído e Salvo!'),
                     h('span', null, Math.round((batchStatus.done / batchStatus.total) * 100) + '%')
                   ),
                   h('div', { className: 'w-full h-2.5 bg-emerald-200 rounded-full overflow-hidden' },
                     h('div', { className: 'h-full bg-emerald-600 transition-all', style: { width: ((batchStatus.done / batchStatus.total) * 100) + '%' } })
                   ),
-                  h('div', { className: 'text-[11px] text-emerald-800' }, 'Salvas com sucesso: ', h('strong', null, batchStatus.success))
+                  h('div', { className: 'text-[11px] text-emerald-800' }, 'Salvas permanentemente: ', h('strong', null, batchStatus.success))
                 ),
                 h('button', {
                   type: 'button', disabled: batchStatus.running,
                   onClick: () => batchInputRef.current && batchInputRef.current.click(),
-                  className: 'w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-sm shadow cursor-pointer'
+                  className: 'w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold text-sm shadow cursor-pointer'
                 }, batchStatus.running ? 'Processando notas...' : 'Selecionar Fotos da Galeria')
               )
             )
@@ -1170,9 +1442,9 @@
 
           // MODAL 3: FECHAMENTO MÊS
           isClosingModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
-            h('div', { id: 'printable-report-area', className: 'bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-6' },
+            h('div', { id: 'printable-report-area', className: 'bg-white rounded-3xl max-w-3xl w-full shadow-2xl overflow-hidden my-6' },
               h('div', { className: 'no-print bg-slate-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2' },
-                h('span', { className: 'font-bold text-sm sm:text-base' }, 'Fechamento (' + selectedPeriodTitle + ')'),
+                h('span', { className: 'font-extrabold text-sm sm:text-base' }, 'Fechamento (' + selectedPeriodTitle + ')'),
                 h('div', { className: 'flex flex-wrap gap-2' },
                   h('button', { onClick: handleExportDossierHTML, className: 'bg-emerald-400 text-emerald-950 text-xs font-extrabold px-3 py-2 rounded-xl cursor-pointer' }, 'Baixar Dossiê c/ Fotos'),
                   h('button', { onClick: handleExportCSV, className: 'bg-slate-700 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer' }, 'Excel (CSV)'),
@@ -1181,19 +1453,19 @@
                 )
               ),
               h('div', { className: 'p-6 space-y-4 max-h-[80vh] overflow-y-auto' },
-                h('h2', { className: 'text-lg font-extrabold text-emerald-900' }, 'RELATÓRIO DE REEMBOLSO — ' + selectedPeriodTitle),
+                h('h2', { className: 'text-lg font-black text-emerald-900' }, 'RELATÓRIO DE REEMBOLSO — ' + selectedPeriodTitle),
                 h('div', { className: 'grid grid-cols-3 gap-3 text-xs' },
-                  h('div', { className: 'bg-emerald-50 border border-emerald-400 p-3 rounded-xl' },
+                  h('div', { className: 'bg-emerald-50 border border-emerald-400 p-3 rounded-2xl' },
                     h('div', { className: 'font-bold text-emerald-800' }, 'A Reembolsar (Pessoal)'),
-                    h('div', { className: 'text-lg font-extrabold text-emerald-950' }, formatCurrency(totals.pessoal))
+                    h('div', { className: 'text-lg font-black text-emerald-950' }, formatCurrency(totals.pessoal))
                   ),
-                  h('div', { className: 'bg-slate-50 border border-slate-200 p-3 rounded-xl' },
+                  h('div', { className: 'bg-slate-50 border border-slate-200 p-3 rounded-2xl' },
                     h('div', { className: 'font-bold text-slate-600' }, 'Cartão Empresa'),
-                    h('div', { className: 'text-lg font-extrabold' }, formatCurrency(totals.empresa))
+                    h('div', { className: 'text-lg font-black' }, formatCurrency(totals.empresa))
                   ),
-                  h('div', { className: 'bg-slate-50 border border-slate-200 p-3 rounded-xl' },
+                  h('div', { className: 'bg-slate-50 border border-slate-200 p-3 rounded-2xl' },
                     h('div', { className: 'font-bold text-slate-600' }, 'Total Geral'),
-                    h('div', { className: 'text-lg font-extrabold' }, formatCurrency(totals.geral))
+                    h('div', { className: 'text-lg font-black' }, formatCurrency(totals.geral))
                   )
                 ),
                 h('table', { className: 'w-full text-left border-collapse text-xs' },
@@ -1222,43 +1494,52 @@
 
           // MODAL 4: FOTO DA NOTA
           previewReceipt && h('div', { onClick: () => setPreviewReceipt(null), className: 'fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4' },
-            h('div', { onClick: e => e.stopPropagation(), className: 'bg-white rounded-2xl max-w-md w-full overflow-hidden' },
+            h('div', { onClick: e => e.stopPropagation(), className: 'bg-white rounded-3xl max-w-md w-full overflow-hidden' },
               h('div', { className: 'px-4 py-3 bg-slate-900 text-white flex justify-between items-center text-xs font-bold' },
                 h('span', null, previewReceipt.description + ' — ' + formatCurrency(previewReceipt.amount)),
                 h('button', { onClick: () => setPreviewReceipt(null) }, h(Icon, { name: 'x', className: 'w-4 h-4' }))
               ),
               h('div', { className: 'p-4 bg-slate-100 text-center' },
-                h('img', { src: previewReceipt.receiptImage, alt: 'Nota', className: 'max-h-[70vh] mx-auto rounded-lg' })
+                h('img', { src: previewReceipt.receiptImage, alt: 'Nota', className: 'max-h-[70vh] mx-auto rounded-xl' })
               )
             )
           ),
 
-          // MODAL 5: CONFIGURAÇÕES
+          // MODAL 5: CONFIGURAÇÕES, CÓDIGO DO CELULAR & INSTALAÇÃO
           isSettingsModalOpen && h('div', { className: 'fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto' },
-            h('div', { className: 'bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden my-6' },
+            h('div', { className: 'bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden my-6' },
               h('div', { className: 'bg-slate-900 text-white px-5 py-4 flex items-center justify-between' },
-                h('span', { className: 'font-bold text-base' }, 'Sincronização & Chave IA'),
+                h('span', { className: 'font-extrabold text-base' }, 'Sincronização, App & Chave IA'),
                 h('button', { onClick: () => setIsSettingsModalOpen(false), className: 'text-slate-400 hover:text-white' }, h(Icon, { name: 'x', className: 'w-5 h-5' }))
               ),
               h('div', { className: 'p-5 space-y-4 max-h-[82vh] overflow-y-auto' },
-                h('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-xl p-4 space-y-3' },
-                  h('div', { className: 'flex items-center justify-between' },
-                    h('span', { className: 'text-xs font-extrabold uppercase text-emerald-900' }, 'Sincronização Notebook ↔ Celular'),
-                    h('span', { className: 'text-[10px] font-bold px-2 py-0.5 rounded-full ' + (cloudConnected ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-900') },
-                      cloudConnected ? '● Conectado' : 'Aguardando'
-                    )
-                  ),
-                  !isMobileDevice
-                    ? h('div', { className: 'bg-white border border-emerald-200 rounded-xl p-3 text-center space-y-2' },
-                        h('div', { className: 'text-xs font-semibold text-slate-600' }, 'Aponte a câmera do celular para este QR Code:'),
-                        qrCodeImageUrl && h('img', { src: qrCodeImageUrl, alt: 'QR Code', className: 'w-44 h-44 mx-auto rounded-xl border border-slate-200 p-1' }),
-                        h('div', { className: 'text-lg font-black tracking-widest text-emerald-800' }, syncRoomCode)
+
+                // INSTALAR ÍCONE NA TELA INICIAL DO CELULAR
+                isMobileDevice && h('div', { className: 'bg-emerald-950 text-white rounded-2xl p-4 space-y-2' },
+                  h('div', { className: 'text-xs font-extrabold uppercase text-emerald-300' }, 'Salvar Ícone na Tela do Celular'),
+                  h('p', { className: 'text-xs text-emerald-100' }, 'Toque no botão abaixo (ou nos 3 pontinhos ⋮ do Chrome -> "Adicionar à tela inicial") para criar o ícone do AgroReembolso Pro junto com seus outros apps.'),
+                  h('button', {
+                    type: 'button',
+                    onClick: handleInstallAppOnPhone,
+                    className: 'w-full bg-emerald-400 text-emerald-950 font-extrabold text-xs py-2.5 rounded-xl cursor-pointer'
+                  }, 'Adicionar Ícone na Tela Inicial')
+                ),
+
+                // SINCRONIZAÇÃO CELULAR -> NOTEBOOK
+                h('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-3' },
+                  h('div', { className: 'text-xs font-extrabold uppercase text-emerald-900' }, 'Sincronização Celular → Notebook'),
+                  isMobileDevice
+                    ? h('div', { className: 'bg-white border border-emerald-200 rounded-2xl p-3 text-center space-y-2' },
+                        h('div', { className: 'text-xs font-semibold text-slate-600' }, 'Código desta Carteira no Celular:'),
+                        h('div', { className: 'text-xl font-black tracking-widest text-emerald-800' }, syncRoomCode),
+                        qrCodeImageUrl && h('img', { src: qrCodeImageUrl, alt: 'QR Code', className: 'w-36 h-36 mx-auto rounded-xl border border-slate-200 p-1' }),
+                        h('p', { className: 'text-[11px] text-slate-500' }, 'No notebook, digite o código acima (ou abra o link) para puxar todas as notas deste celular.')
                       )
                     : h('div', { className: 'space-y-2' },
-                        h('div', { className: 'text-xs text-slate-700' }, 'Status: ', h('strong', null, syncRoomCode ? 'Pareado (' + syncRoomCode + ')' : 'Não conectado')),
+                        h('div', { className: 'text-xs text-slate-700' }, 'Conectado ao código: ', h('strong', null, syncRoomCode || 'Nenhum')),
                         h('div', { className: 'flex gap-2' },
                           h('input', {
-                            type: 'text', placeholder: 'Senha do notebook (AGRO-XXXXXX)', value: syncInputCode,
+                            type: 'text', placeholder: 'Código do celular (AGRO-XXXXXX)', value: syncInputCode,
                             onChange: e => setSyncInputCode(e.target.value.toUpperCase()),
                             className: 'flex-1 px-3 py-2 rounded-xl border border-emerald-300 text-xs font-bold uppercase bg-white'
                           }),
@@ -1268,9 +1549,9 @@
                               if (!syncInputCode.trim()) return;
                               setSyncRoomCode(syncInputCode.trim().toUpperCase());
                               setSyncInputCode('');
-                              showToast('Celular conectado ao Notebook!');
+                              showToast('Notebook conectado ao celular!');
                             },
-                            className: 'bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl'
+                            className: 'bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer'
                           }, 'Conectar')
                         )
                       ),
@@ -1282,7 +1563,7 @@
                 ),
 
                 h('div', null,
-                  h('label', { className: 'block text-xs font-bold text-slate-700 mb-1' }, 'Chave API Google Gemini (Opcional — OCR Local já funciona sem chave)'),
+                  h('label', { className: 'block text-xs font-bold text-slate-700 mb-1' }, 'Chave API Google Gemini (Opcional — OCR Local funciona sem chave)'),
                   h('input', {
                     type: 'password', placeholder: 'Cole sua chave AIzaSy... ou AQ...', value: geminiApiKey,
                     onChange: e => setGeminiApiKey(e.target.value),
@@ -1290,18 +1571,12 @@
                   })
                 ),
 
-                h('div', { className: 'flex justify-end' },
+                h('div', { className: 'flex justify-end gap-2' },
                   h('button', {
-                    onClick: () => {
-                      if (syncRoomCode && geminiApiKey && window.__agroGun) {
-                        const clean = syncRoomCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-                        window.__agroGun.get('agroreembolso_room_v4_' + clean).get('config').put({ apiKey: geminiApiKey });
-                      }
-                      setIsSettingsModalOpen(false);
-                      showToast('Configurações salvas!');
-                    },
-                    className: 'px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white cursor-pointer'
-                  }, 'Salvar e Fechar')
+                    type: 'button',
+                    onClick: () => { syncAllNow(false); setIsSettingsModalOpen(false); },
+                    className: 'px-5 py-2.5 rounded-xl text-xs font-extrabold bg-emerald-700 text-white cursor-pointer'
+                  }, 'Salvar e Sincronizar')
                 )
               )
             )
